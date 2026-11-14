@@ -2,15 +2,15 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Play,Pause,Square,SkipBack,Repeat,Circle,MousePointer2,TextCursor,Undo2,Redo2,ZoomIn,ZoomOut,
  SlidersHorizontal,Magnet,Scissors,LogOut,Mic,FolderOpen,FileMusic,AudioWaveform,ChevronDown,
- Download,Library,Sparkles,X,Volume2,Headphones,Maximize2,Keyboard,Cloud,CloudOff,CloudUpload,Check} from 'lucide-react';
-import Arrangement,{type Tool} from './Arrangement';
-import Mixer from './Mixer';
+ Download,Library,Sparkles,X,Volume2,Headphones,Maximize2,Keyboard,Cloud,CloudOff,CloudUpload,Check,FileAudio} from 'lucide-react';
+import Arrangement,{type Spot,type Tool} from './Arrangement';
+import Mixer,{meterHeight} from './Mixer';
 import Logo from '@/components/Logo';
 import AIPanel,{type Create} from './AIPanel';
 import Browser,{INSTRUMENTS} from './Browser';
 import {useJobs,targetOf,type Target} from './useJobs';
-import {type Project,type Range,type Selection,type Track,EMPTY,addTrack,clipEnd,formatBars,formatTime,muteTrack,projectEnd,selectTake,splitClip,uid} from '@/lib/studio/model';
-import {Player,encodeWav,renderMix} from '@/lib/studio/audio';
+import {type Project,type Range,type Selection,type Track,EMPTY,addTrack,clipEnd,formatBars,formatClock,formatTime,muteTrack,projectEnd,selectTake,splitClip,takeAnchor,uid} from '@/lib/studio/model';
+import {type InputTap,type LiveTake,MAX_IMPORT,Player,encodeWav,isAudioFile,mayHoldAudio,renderMix} from '@/lib/studio/audio';
 import {toMp3} from '@/lib/mp3';
 import {NeedsStorage,allowSaving,loadProject,loadSong,newId,projectAudio,saveProject,songAudio} from '@/lib/library';
 import {type Draft,forgetDraft,loadDraft,pruneDrafts,saveDraft,unsavedDraft} from '@/lib/studio/drafts';
@@ -40,6 +40,8 @@ function useHistory(initial:Project){
 }
 
 type Saving='idle'|'saving'|'saved'|'error'|'needs';
+/** Files being dragged over the studio: how many, whether any could be audio, and where in the timeline they are aimed. */
+type Drop={files:number;audio:boolean;spot:Spot|null};
 
 export default function Studio({user,signOut,open={}}:{user:{name:string;storage?:boolean};signOut:()=>void;open?:{project?:string;song?:string;draft?:string}}){
  const player=useMemo(()=>new Player(),[]);
@@ -59,7 +61,10 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
  const [recording,setRecording]=useState(false),[recordSeconds,setRecordSeconds]=useState(0);
  const exportMenu=useRef<HTMLDetailsElement>(null);
  const [exporting,setExporting]=useState(false),[notice,setNotice]=useState(''),[expired,setExpired]=useState(false);
- const recorder=useRef<{media:MediaRecorder;stream:MediaStream;from:number;latency:number}|null>(null);
+ const recorder=useRef<{media:MediaRecorder;stream:MediaStream;from:number;latency:number;tap:InputTap|null}|null>(null);
+ // The take being recorded, shown growing on the timeline until the finished clip takes its place.
+ const [take,setTake]=useState<LiveTake|null>(null);
+ const [drop,setDrop]=useState<Drop|null>(null),dropTimer=useRef(0);
  const clock=useRef<HTMLSpanElement>(null),bars=useRef<HTMLSpanElement>(null);
  // Saving to the user's library: the project's id once saved, buffers already uploaded, and what changed since.
  const [projectId,setProjectId]=useState<string|null>(null),[saving,setSaving]=useState<Saving>('idle'),[opening,setOpening]=useState(!!(open.project||open.song||open.draft));
@@ -73,7 +78,16 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
  const position=useCallback(()=>player.position(),[player]);
  const jobs=useJobs({player,buffers,project:()=>latest.current,playhead:position,commit,signedOut:()=>setExpired(true),pause:()=>{player.stop();setPlaying(false);}});
 
- useEffect(()=>()=>{player.close();recorder.current?.stream.getTracks().forEach(t=>t.stop());},[player]);
+ useEffect(()=>()=>{
+  // Leaving mid-take lets go of the microphone and its tap, and of the recorder so it cannot decode into a closed player.
+  const session=recorder.current;recorder.current=null;
+  if(session){
+   session.media.onstart=session.media.onstop=session.media.onerror=null;session.tap?.close();session.stream.getTracks().forEach(t=>t.stop());
+   // Only a development refresh comes back from this; the take is gone either way, so the controls say so.
+   setRecording(false);setTake(null);
+  }
+  window.clearTimeout(dropTimer.current);player.close();
+ },[player]);
  const fragile=useRef(false);fragile.current=jobs.fragile;
  useEffect(()=>{
   // The draft covers a refresh; warn only about what one would still lose: jobs that run in the page,
@@ -128,22 +142,43 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
  },[buffers,loop,master,player]);
 
  useEffect(()=>{if(!recording)return;const t=setInterval(()=>setRecordSeconds(s=>s+1),1000);return()=>clearInterval(t);},[recording]);
- useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(t);},[notice]);
+ // A longer notice, such as a list of files that were skipped, stays up long enough to read.
+ useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(''),5000+Math.max(0,notice.length-60)*50);return()=>clearTimeout(t);},[notice]);
 
- const addAudio=useCallback((name:string,buffer:AudioBuffer,start:number)=>{
-  const id=uid();buffers.set(id,buffer);
+ /**
+  * Put audio in the project and return its clip. It goes on the track in
+  * `place.track` when there is one; otherwise on a new track, placed under
+  * the track holding the clip in `place.under` (and that track's takes).
+  */
+ const addAudio=useCallback((name:string,buffer:AudioBuffer,start:number,place:{track?:string|null;under?:string}={})=>{
+  const id=uid(),clip=uid();buffers.set(id,buffer);
   commit(p=>{
-   const [next,track]=addTrack(p,name);
-   return {...next,clips:[...next.clips,{id:uid(),trackId:track.id,buffer:id,start:Math.max(0,start),offset:0,duration:buffer.duration,name}]};
+   const onto=p.tracks.find(t=>t.id===place.track),above=p.clips.find(c=>c.id===place.under)?.trackId;
+   const [next,track]=onto?[p,onto] as const:addTrack(p,name,above&&(takeAnchor(p,[above])||above));
+   return {...next,clips:[...next.clips,{id:clip,trackId:track.id,buffer:id,start:Math.max(0,start),offset:0,duration:buffer.duration,name}]};
   });
+  return clip;
  },[buffers,commit]);
 
- const importFiles=useCallback(async(files:File[],at=player.position())=>{
+ /**
+  * Bring files in at a time. Each gets a track of its own, as stems would;
+  * dropped on a track, the first lands on it and the others follow on new
+  * tracks beneath. Whatever is skipped is named, with the reason.
+  */
+ const importFiles=useCallback(async(files:File[],at=player.position(),onto:string|null=null)=>{
+  const skipped:string[]=[];let last:string|undefined,said=false;
   for(const file of files){
-   if(file.size>150*1024*1024){setNotice(`${file.name} is over 150 MB.`);continue;}
-   try{addAudio(file.name.replace(/\.[^.]+$/,'').slice(0,40)||'Audio',await player.decode(await file.arrayBuffer()),at);}
-   catch{setNotice(`${file.name} could not be read. Try MP3, WAV, M4A, OGG or FLAC.`);}
+   if(!mayHoldAudio(file)){skipped.push(`${file.name} is not an audio file`);continue;}
+   if(file.size>MAX_IMPORT){skipped.push(`${file.name} is over 150 MB`);continue;}
+   try{
+    // Decoding a long file takes a moment; say what is happening meanwhile.
+    if(file.size>4*1024*1024){said=true;setNotice(`Adding ${file.name}…`);}
+    const buffer=await player.decode(await file.arrayBuffer());
+    last=addAudio(file.name.replace(/\.[^.]+$/,'').slice(0,40)||'Audio',buffer,at,last?{under:last}:{track:onto});
+   }catch{skipped.push(`${file.name} ${isAudioFile(file)?'could not be read':'is not an audio file'}`);}
   }
+  if(skipped.length)setNotice(`${skipped.slice(0,3).join('; ')}${skipped.length>3?`; and ${skipped.length-3} more`:''}. Kiku reads MP3, WAV, M4A, OGG or FLAC, up to 150 MB.`);
+  else if(said)setNotice('');
  },[addAudio,player]);
 
  /**
@@ -152,33 +187,65 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
   * latency so it lands where it was sung rather than where it was captured.
   */
  const record=useCallback(async()=>{
-  if(recorder.current){recorder.current.media.stop();return;}
+  if(recorder.current){if(recorder.current.media.state!=='inactive')recorder.current.media.stop();return;}
   if(!navigator.mediaDevices?.getUserMedia){setNotice('Recording needs a supported browser and a secure connection.');return;}
+  let stream:MediaStream|null=null;
   try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-   const media=new MediaRecorder(stream),parts:Blob[]=[];
+   const mic=stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+   const media=new MediaRecorder(mic),parts:Blob[]=[];
    const from=player.position();
-   const input=(stream.getAudioTracks()[0]?.getSettings() as {latency?:number}).latency||0;
-   recorder.current={media,stream,from,latency:0};
+   const input=(mic.getAudioTracks()[0]?.getSettings() as {latency?:number}).latency||0;
+   const name=`Take ${latest.current.tracks.filter(t=>t.name.startsWith('Take')).length+1}`;
+   const session={media,stream:mic,from,latency:0,tap:null as InputTap|null};
+   recorder.current=session;
    media.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
    media.onstart=()=>{
-    if(!recorder.current)return;
-    recorder.current.latency=player.latency()+input;
-    if(latest.current.clips.some(c=>!c.muted))void play(from);
+    if(recorder.current!==session)return;
+    // The tap feeds the live waveform and the input meter. Without one the take still records, just unseen.
+    try{session.tap=player.tap(mic);}catch{}
+    session.latency=player.latency()+input;
+    // Playback runs even with nothing to play, so the playhead and the growing take move together.
+    void play(from);
+    if(session.tap)setTake({tap:session.tap,start:Math.max(0,from-session.latency),name});
    };
    media.onstop=async()=>{
-    const take=recorder.current;recorder.current=null;
-    stream.getTracks().forEach(t=>t.stop());setRecording(false);stop();
+    if(recorder.current!==session)return;
+    recorder.current=null;
+    mic.getTracks().forEach(t=>t.stop());session.tap?.close();setRecording(false);stop();
     try{
      const buffer=await player.decode(await new Blob(parts,{type:media.mimeType}).arrayBuffer());
-     const count=latest.current.tracks.filter(t=>t.name.startsWith('Take')).length+1;
-     addAudio(`Take ${count}`,buffer,take?take.from-take.latency:from);
+     addAudio(name,buffer,from-session.latency);
      player.seek(from);
     }catch{setNotice('The recording could not be decoded. Try again, or import a file.');}
+    // The live waveform holds still until here, so the clip takes its place in the same frame.
+    finally{setTake(null);}
    };
+   media.onerror=()=>{if(media.state!=='inactive')media.stop();};
    media.start(500);setRecordSeconds(0);setRecording(true);
-  }catch{setNotice('Microphone access was not available. Allow it in your browser, or import a file.');}
+  }catch{
+   // A stream that was opened is let go, whatever failed after it.
+   stream?.getTracks().forEach(t=>t.stop());recorder.current=null;
+   setNotice(stream?'Recording could not start in this browser. Try importing a file instead.':'Microphone access was not available. Allow it in your browser, or import a file.');
+  }
  },[addAudio,play,player,stop]);
+
+ // Files dragged in from outside. The overlay shows wherever they are over the studio; the timeline adds where they are aimed.
+ const aim=useCallback((spot:Spot)=>setDrop(was=>!was||was.spot&&was.spot.time===spot.time&&was.spot.track===spot.track?was:{...was,spot}),[]);
+ const dragOver=useCallback((event:React.DragEvent)=>{
+  if(!event.dataTransfer.types.includes('Files'))return;
+  event.preventDefault();event.dataTransfer.dropEffect='copy';window.clearTimeout(dropTimer.current);
+  const items=[...event.dataTransfer.items].filter(item=>item.kind==='file');
+  // A dragged file's type is known before it is dropped, though not always: only one that names something else is counted out.
+  const files=items.filter(item=>mayHoldAudio(item)).length,audio=!items.length||files>0;
+  const over=event.target instanceof Element&&!!event.target.closest('.arrangement');
+  setDrop(was=>was&&was.files===files&&was.audio===audio&&(over||!was.spot)?was:{files,audio,spot:over?was?.spot??null:null});
+ },[]);
+ const dragLeave=useCallback((event:React.DragEvent)=>{
+  if(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget))return;
+  // Not every browser says where the pointer went. If it is still inside, the next dragover keeps the overlay up.
+  window.clearTimeout(dropTimer.current);dropTimer.current=window.setTimeout(()=>setDrop(null),120);
+ },[]);
+ const dragDone=useCallback(()=>{window.clearTimeout(dropTimer.current);setDrop(null);},[]);
 
  /**
   * Save the project to the user's library. Audio buffers never change once
@@ -394,12 +461,17 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
   <span className="empty-eyebrow">A LITTLE IDEA. A WHOLE NEW SOUND.</span>
   <h2>Your next song starts here.</h2>
   <p>Drop in a recording, lay down a take,<br/>or make something new with Kiku.</p>
-  <div><button className="run-button" onClick={record}><Mic size={15}/> Record a take</button>
-   <button className="tool-button wide" onClick={()=>filePicker.current?.click()}><FolderOpen size={15}/> Import audio</button></div>
-  <span className="empty-formats">MP3, WAV, M4A, OGG or FLAC</span>
+  <div><button className="empty-drop" aria-describedby="empty-formats" onClick={()=>filePicker.current?.click()}><FolderOpen size={15}/>
+    <span className="drop-long">Drop audio here, or choose a file</span><span className="drop-short">Choose an audio file</span></button>
+   <button className="run-button" onClick={record}><Mic size={15}/> Record a take</button></div>
+  <span className="empty-formats" id="empty-formats">MP3, WAV, M4A, OGG or FLAC, up to 150 MB</span>
  </div>;
+ const dropTrack=drop?.spot?.track?project.tracks.find(t=>t.id===drop.spot?.track)?.name:undefined;
+ const dropAt=drop?.spot?`at ${formatClock(drop.spot.time)}`:'at the playhead';
 
- return <div className={'studio'+(libraryOpen?' library-open':'')+(mixerOpen?' mixer-open':'')}>
+ return <div className={'studio'+(libraryOpen?' library-open':'')+(mixerOpen?' mixer-open':'')}
+  onDragEnter={dragOver} onDragOver={dragOver} onDragLeave={dragLeave} onDropCapture={dragDone}
+  onDrop={event=>{if(!event.dataTransfer.types.includes('Files'))return;event.preventDefault();void importFiles([...event.dataTransfer.files]);}}>
   <input ref={filePicker} type="file" accept="audio/*" multiple className="sr-only" aria-label="Import audio files"
    onChange={e=>{void importFiles([...(e.target.files||[])]);e.target.value='';}}/>
   <header className="studio-bar">
@@ -419,7 +491,7 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
      <button onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Redo2 size={14}/></button>
     </div>
    </div>
-   <div className="studio-transport">
+   <div className={'studio-transport'+(recording?' recording':'')}>
    <div className="transport" role="group" aria-label="Transport">
     <button onClick={()=>seek(0)} title="To start (Home)" aria-label="To start"><SkipBack size={15}/></button>
     <button className={'play'+(playing?' on':'')} onClick={toggle} title="Play / pause (Space)" aria-label={playing?'Pause':'Play'}>{playing?<Pause size={16}/>:<Play size={16}/>}</button>
@@ -427,6 +499,7 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
     <button className={'rec'+(recording?' on':'')} onClick={record} title="Record a take" aria-label={recording?'Stop recording':'Record a take'} aria-pressed={recording}><Circle size={13} fill="currentColor"/></button>
     <button className={loop?'on':''} onClick={toggleLoop} title="Loop the selection (L)" aria-label="Loop selection" aria-pressed={!!loop}><Repeat size={15}/></button>
    </div>
+   {recording&&<RecordMonitor tap={take?.tap||null} seconds={recordSeconds}/>}
    <div className="lcd" aria-label="Position"><AudioWaveform size={13}/><span ref={clock} className="lcd-time">0:00.000</span><span ref={bars} className="lcd-bars">1.1.00</span></div>
    </div>
    <div className="studio-header-actions">
@@ -434,7 +507,7 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
      onChange={e=>{const bpm=Number(e.target.value);if(bpm>=40&&bpm<=300)commit(p=>({...p,bpm}));}}/><span>BPM</span><span className="time-signature">4/4</span></label>
     {saving==='needs'?<button className="header-pill save-pill needs" onClick={()=>{allowSaving('/studio');setSaving('idle');}} title="Allow Kiku AI to save to your Hugging Face account"><CloudUpload size={14}/><span>Allow saving</span></button>
      :<button className={'header-pill save-pill '+saving} onClick={()=>void saveToLibrary()} disabled={!project.clips.length||saving==='saving'||opening}
-      title={saving==='saved'?'Saved to your Hugging Face library':'Save to your Hugging Face library'}>
+      title={saving==='saved'?'Saved to your library':'Save to your library'}>
       {saving==='saving'?<span className="spinner"/>:saving==='saved'&&project===savedAt.current?<Check size={14}/>:saving==='error'?<CloudOff size={14}/>:<Cloud size={14}/>}
       <span>{opening?'Opening…':saving==='saving'?'Saving…':saving==='saved'&&project===savedAt.current?'Saved':'Save'}</span></button>}
     <details className="project-menu export-menu" ref={exportMenu}>
@@ -455,7 +528,8 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
    edit={{checkpoint,preview,commit}} jobs={running} cancelJob={jobs.cancel} toggleTake={toggleTake} loop={loop}
    changeTrack={renameTrack} previewTrack={changeTrack} removeTrack={removeTrack} muteTrack={setTrackMute}
    addTrack={()=>commit(p=>addTrack(p,`Audio ${p.tracks.length+1}`)[0])}
-   dropFiles={(files,at)=>void importFiles(files,at)} empty={empty}
+   dropFiles={(files,spot)=>void importFiles(files,spot.time,spot.track)} aim={aim} dropSpot={drop?.audio?drop.spot:null}
+   live={take} recording={recording} empty={empty}
    downloadClip={id=>{const target=targetOf(latest.current,{clips:[id],range:null});if(target)void download(target);}}/>
 
   <div className="master-channel">
@@ -475,7 +549,8 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
     setBpm={bpm=>commit(p=>({...p,bpm}))}/>
   </div>}
 
-  <div className={'assistant-dock'+(aiOpen?'':' assistant-hidden')}>
+  {/* The assistant floats over the lower lanes, where a take is recorded; it steps aside until the take is in. */}
+  <div className={'assistant-dock'+(aiOpen&&!recording?'':' assistant-hidden')}>
    <AIPanel project={project} selection={selection} create={create} jobs={jobs} download={(t,format)=>void download(t,format)}
     close={()=>setAiOpen(false)} signedOut={()=>setExpired(true)}
     adopt={meta=>commit(p=>p.key||p.chords.length?p:{...p,bpm:meta.bpm&&meta.bpm>=40&&meta.bpm<=300?meta.bpm:p.bpm,key:meta.keyscale||p.key})}/>
@@ -507,8 +582,15 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
    <button className={'assistant-toggle tool-button'+(aiOpen?' on':'')} onClick={()=>setAiOpen(o=>!o)} aria-expanded={aiOpen}><Sparkles size={14}/><span>Kiku AI</span></button>
   </footer>
   {helpOpen&&<div className="shortcuts-popover studio-popover"><header><strong>Make yourself at home</strong><button onClick={()=>setHelpOpen(false)} aria-label="Close shortcuts"><X size={14}/></button></header>
-   { [['Play / pause','Space'],['Select tool','V'],['Range tool','R'],['Split clips','S'],['Mute selected clips','M'],['Loop selection','L'],['Undo','Ctrl / ⌘ Z'],['Duplicate clips','Ctrl / ⌘ D']].map(([label,key])=><div className="shortcut" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+   { [['Play / pause','Space'],['Select tool','V'],['Range tool','R'],['Select time','Drag the ruler'],['Extend the selection','Shift + click'],['Clear the selection','Esc'],['Split clips','S'],['Mute selected clips','M'],['Loop selection','L'],['Undo','Ctrl / ⌘ Z'],['Duplicate clips','Ctrl / ⌘ D']].map(([label,key])=><div className="shortcut" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
   </div>}
+  {drop&&<div className={'drop-overlay'+(drop.audio?'':' wrong')}>
+   <div className="drop-card"><span className="drop-symbol"><FileAudio size={20}/></span>
+    {drop.audio?<span><strong>{drop.files>1?`Drop to add ${drop.files} audio files`:'Drop to add this audio'}</strong>
+     <small>{dropTrack?drop.files>1?`The first goes on “${dropTrack}” ${dropAt}, the others on new tracks under it.`:`It goes on “${dropTrack}” ${dropAt}.`
+      :drop.files>1?`Each gets a new track, starting ${dropAt}.`:`It gets a new track ${dropAt}.`}{!drop.spot&&' Aim at a track to place it there.'}</small></span>
+     :<span><strong>That does not look like audio</strong><small>Kiku reads MP3, WAV, M4A, OGG or FLAC.</small></span>}
+   </div></div>}
   {notice&&<p className="studio-notice" role="status">{notice}</p>}
   {recovery&&!notice&&<div className="studio-notice" role="status">
    <span>Unsaved work from {new Date(recovery.updatedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}{recovery.jobs.length?', with jobs still running':''}.</span>
@@ -516,6 +598,42 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
    <button onClick={()=>{void forgetDraft(recovery.key).catch(()=>{});setRecovery(null);}}>Discard</button></div>}
   {expired&&<div className="studio-notice expired" role="alert">Your sign-in expired. Your project is still here.
    <button onClick={()=>{window.open('/auth/login?popup=1','kiku-sign-in','width=520,height=730');setExpired(false);}}>Sign in again</button></div>}
+ </div>;
+}
+
+/** Below this peak the microphone counts as silent: about −50 dB, under any voice or room an open mic picks up. */
+const QUIET=0.003;
+
+/**
+ * The input level and the running time beside the record button, so a silent
+ * or unplugged microphone shows before the take is wasted. The level moves
+ * every frame, so it is set directly rather than through React.
+ */
+function RecordMonitor({tap,seconds}:{tap:InputTap|null;seconds:number}){
+ const bar=useRef<HTMLElement>(null);
+ const [quiet,setQuiet]=useState(false);
+ useEffect(()=>{
+  if(!tap?.hears)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let frame=0,held=0,loudest=0,drawn=-Infinity,heard=performance.now(),silent=false;
+  const tick=(now:number)=>{
+   frame=requestAnimationFrame(tick);
+   const level=tap.read();loudest=Math.max(loudest,level);
+   if(level>QUIET)heard=now;
+   if(now-heard>2500!==silent){silent=!silent;setQuiet(silent);}
+   // Reduced motion still shows the level, a few times a second, without the meter's falling-back animation.
+   if(reduced.matches){if(now-drawn<250)return;held=meterHeight(loudest);}
+   else held=Math.max(meterHeight(level),held-0.02);
+   drawn=now;loudest=0;
+   if(bar.current)bar.current.style.transform=`scaleX(${held})`;
+  };
+  frame=requestAnimationFrame(tick);
+  return()=>cancelAnimationFrame(frame);
+ },[tap]);
+ return <div className={'rec-monitor'+(quiet?' quiet':'')}>
+  {tap?.hears!==false&&<span className="rec-level" aria-hidden="true"><i ref={bar}/></span>}
+  <span className="rec-quiet" role="status">{quiet&&<>No input<span className="sr-only">: no sound is reaching the microphone</span></>}</span>
+  <span className="rec-time"><span className="sr-only">Recording </span>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>
  </div>;
 }
 

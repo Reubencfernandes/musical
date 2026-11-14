@@ -66,7 +66,7 @@ def run(style, lyrics, cot, seed, abc, progress):
     if cot not in COT:
         raise gr.Error("Planning mode must be full, melody or off.")
     if cot == "melody" and not (abc or "").strip():
-        raise gr.Error("Melody planning needs an ABC score. Transcribe a recording with Score Studio API first.")
+        raise gr.Error("Melody planning needs an ABC score. Transcribe a recording with Kiku Transcription API first.")
     sweep()
     job = Path(tempfile.mkdtemp(prefix="song-", dir=ROOT))
     artifacts = job / "artifacts"

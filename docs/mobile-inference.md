@@ -2,7 +2,7 @@
 
 ## Requested experience
 
-Keep the Score Studio name, orange/black/white themes, and fixed-grid musician animation. Generate 1–3 minute songs and transcribe audio on the phone; export audio for use in another video editor. Aim for broad device support without paid GPU hosting. Initial validation device: iPhone 15 Pro; development Mac: M2, 8 GB RAM.
+Keep the Kiku AI name, orange/black/white themes, and fixed-grid musician animation. Generate 1–3 minute songs and transcribe audio on the phone; export audio for use in another video editor. Aim for broad device support without paid GPU hosting. Initial validation device: iPhone 15 Pro; development Mac: M2, 8 GB RAM.
 
 Show real stage progress immediately. Play completed audio portions while further generation continues where the runtime supports valid incremental decoding.
 

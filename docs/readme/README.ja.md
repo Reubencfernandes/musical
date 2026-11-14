@@ -50,7 +50,7 @@ flowchart LR
     ext["Chrome 拡張機能"]
   end
   server["Kiku-AI Space<br>Next.js サーバー"]
-  modal["Modal のプライベート GPU<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["Modal のプライベート GPU<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · 歌詞 · ACE-Step 1"]
   hub["Hugging Face Hub<br>あなたの kiku-ai-library データセット"]
   web --> server
@@ -237,7 +237,7 @@ Docker Space にしています。ACE-Step 1.5 は Python 3.11 と Gradio 6 が�
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2、YuE2、ACE-Step、Demucs、OAuth クライアント |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5（turbo、base、1.7B のプランナー）と Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | Next.js のインターフェースとサーバー |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | 最初の採譜 API。今も拡張機能の既定 |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | 最初の採譜 API。今も拡張機能の既定 |
 
 ソース：`outputs/kiku-engine-space`、`outputs/kiku-acestep15-space`、`outputs/kiku-ai`。デプロイには
 `work/deploy_kiku_spaces.py` と `work/deploy_kiku_app.py` を使います（どちらも `HF_TOKEN` を読みます）。
@@ -253,7 +253,7 @@ PyTorch ランタイムと CPU のインポートスナップショットを使�
 どちらのモードでも YuE2 か ACE-Step 1.5 を選べます。SheetSage2、ACE-Step 1、単独のステム・歌詞ジョブは
 今も Hugging Face を使っています。
 
-`outputs/score-studio-api`、`outputs/kiku-yue2-space`、`outputs/kiku-acestep-space` は役目を終えた単一モデルの
+`outputs/kiku-transcription-api`、`outputs/kiku-yue2-space`、`outputs/kiku-acestep-space` は役目を終えた単一モデルの
 Space で、統合したエンジンが本格的に使われるまで残しています。`outputs/sheetsage2-space` は最初の Gradio
 実装です。`work` にはデプロイと検証のスクリプトがあります。1 つのアカウントで 3 つ以上の ZeroGPU Space を
 ホストするには PRO が必要です。
@@ -320,5 +320,4 @@ GitHub Actions：
 MIT です。サウンドフォントのクレジットは `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`、フォントの
 表記は `outputs/kiku-ai/public/fonts/README.md` にあり、同梱の abcjs の表記はそのコピーと一緒に置いてあります。
 
-Kiku AI は以前 Score Studio という名前でした。記譜は今もモードの 1 つです。このリポジトリの名前は `musical`
-です。元のプロジェクトフォルダー：`E:\ScoreStudio`。
+このリポジトリの名前は `musical` です。

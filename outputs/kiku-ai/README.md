@@ -9,6 +9,7 @@ short_description: AI music studio that builds a band around your voice
 models:
   - m-a-p/SheetSage2
   - m-a-p/YuE2-3B
+  - ACE-Step/Ace-Step1.5
   - ACE-Step/ACE-Step-v1-3.5B
   - Tongyi-MAI/Z-Image-Turbo
   - HeartMuLa/HeartTranscriptor-oss
@@ -26,8 +27,8 @@ See [web architecture](docs/web-architecture.md) for styling conventions, shared
 layouts, session handling and manual review notes.
 
 Record or upload a take, turn it into editable notation, and build a full song
-around it. YuE2-Turbo runs on a private Modal L40S GPU; ACE-Step audio edits,
-transcription, lyrics, song ideas, stems and cover art use your Hugging Face ZeroGPU allowance.
+around it. YuE2-Turbo and ACE-Step 1.5 make and edit the music on Kiku's private Modal
+L40S GPUs; transcription, lyrics, stems and cover art use your Hugging Face ZeroGPU allowance.
 
 The Space opens on **Explore** (`/`): a prompt box and the songs people have shared. Anyone
 can look around and listen without an account; typing an idea and pressing Enter (or Create)
@@ -57,11 +58,12 @@ Kiku AI works on whatever is selected:
   strings, synth or a full band — written to the project's beat and chords and isolated to that
   instrument, or generates an instrumental or a song with (synthetic) vocals at the playhead.
 
-Each AI action offers the models that can do it: **YuE2-Turbo** for songs, score-based
-instrumentals, covers and accompaniment, and **ACE-Step** (1) for editing audio in place:
-restyle, rewrite, extend and new parts. ACE-Step builds a guide track from the measured beat
-and chords for bands. Stems are always Demucs. ACE-Step 1.5 is no longer used; songs made
-with it keep its name.
+Each AI action offers the models that can do it and starts on the first: **YuE2-Turbo** for
+songs, score-based instrumentals and covers, and **ACE-Step 1.5** for songs and instrumentals
+from a style, new parts, and editing audio in place: restyle, rewrite and extend. Both run on
+Kiku's Modal GPUs. ACE-Step 1.5 rewrites 3 to 90 seconds at a time, so Rewrite also offers
+**ACE-Step 1** for shorter or longer stretches; it is the one generation model still on your
+Hugging Face allowance. Stems are always Demucs.
 
 Several jobs can run while you keep editing; each result is placed against the project as it is
 when the job finishes.
@@ -85,20 +87,25 @@ fail there) is at http://localhost:3000/preview/studio.
 
 ## Hosting
 
-The frontend runs on a CPU Docker Space. YuE2-Turbo uses a private Modal L40S
-backend through authenticated server routes. Other jobs run in the
-Gradio ZeroGPU engine, called with the signed-in user's own token:
+The frontend runs on a CPU Docker Space. ACE-Step 1.5 and YuE2-Turbo each run on a private
+Modal L40S app, reached only through this app's authenticated server routes
+(`/api/modal/jobs` and `/api/modal/file`): the job's model picks the app. Nothing is tried on
+ZeroGPU first and nothing falls back to it. The other jobs run on Gradio ZeroGPU Spaces, which
+the browser calls with the signed-in user's own token:
 
-| Space | Used for |
+| Engine | Used for |
 | --- | --- |
-| [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Transcription (SheetSage2), ACE-Step 1 editing and guide-track bands, lyrics with section tags (HeartTranscriptor), song ideas and Enhance (Qwen3-4B-Instruct), Demucs stems, and YuE2-Turbo for the Flutter app |
-| [Modal kiku-yue2](https://modal.com/apps/konkanillm/main/deployed/kiku-yue2) | YuE2-Turbo (YuE2 with its AR stage on vLLM) songs, score-based instrumentals, score planning, covers and accompaniment |
-| [Kiku-Art](https://huggingface.co/spaces/Reubencf/Kiku-Art) | Z-Image Turbo song artwork (ZeroGPU), on each user's own token |
+| [Modal kiku-acestep15](https://modal.com/apps/konkanillm/main/deployed/kiku-acestep15) | ACE-Step 1.5 (turbo, base and its 1.7B planner): songs, instrumentals, restyle, rewrite (3 to 90 seconds), extend and new parts. The planner also writes Simple mode's style and lyrics and serves Enhance |
+| [Modal kiku-yue2](https://modal.com/apps/konkanillm/main/deployed/kiku-yue2) | YuE2-Turbo (YuE2 with its AR stage on vLLM): songs, score planning, score-based instrumentals and covers |
+| [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) (ZeroGPU) | Transcription (SheetSage2), lyrics with section tags (HeartTranscriptor), Demucs stems, the scene for a song's artwork (Qwen3-4B-Instruct), and ACE-Step 1 rewrites shorter than 3 or longer than 90 seconds |
+| [Kiku-Art](https://huggingface.co/spaces/Reubencf/Kiku-Art) (ZeroGPU) | Z-Image Turbo song artwork |
 
-Generate has three modes, all sung by YuE2-Turbo. Simple has a small open language model
-(Qwen3-4B-Instruct, Apache 2.0, on the engine's ZeroGPU) write the style and lyrics from one
-line; Custom takes your own. Get lyrics marks the sections it hears: [verse], [chorus],
-[bridge], [intro], [inst] and [outro].
+Generate has three modes. Simple and Custom offer YuE2-Turbo (the default) or ACE-Step 1.5.
+In Simple, ACE-Step 1.5's planner writes the style and lyrics from one line and the chosen
+model performs them; Custom takes your own, and Enhance fills out a short style with the same
+planner. ACE-Step 1.5 songs and all instrumentals take a length; YuE2-Turbo sings to the length
+of the lyrics, and has temperature and guidance under Advanced. Get lyrics marks the sections
+it hears: [verse], [chorus], [bridge], [intro], [inst] and [outro].
 **Cover** takes a dropped song (its first five minutes) and has YuE2-Turbo perform its melody
 and chords in a new style. **Get lyrics** transcribes the song's words with
 HeartTranscriptor so they can be checked or rewritten first; left empty, the cover sings the
@@ -120,7 +127,8 @@ their profile). Making a song private again deletes its files and squashes that 
 Each Modal backend retains CPU memory snapshots, zero minimum workers, one
 maximum L40S worker, and the existing 120-second idle window. Its proxy token
 stays on the server. Result downloads use encrypted, expiring tickets tied to
-the signed-in user. Modal failures do not silently switch to ZeroGPU.
+the signed-in user and the Modal app that made the file. A Modal failure is reported; it does
+not switch to ZeroGPU.
 
 Hosting more than two ZeroGPU Spaces on one account requires PRO.
 
@@ -128,9 +136,9 @@ Before deploying, configure these Space settings:
 
 - Secret `SESSION_SECRET`: 32 random bytes encoded as 64 hexadecimal characters.
 - Variable `APP_ORIGIN`: `https://reubencf-kiku-ai.hf.space`.
-- Variable `MODAL_ENGINE_ORIGIN`: `https://konkanillm--kiku-acestep15-engine-web.modal.run`.
-- Variable `MODAL_YUE2_ORIGIN`: `https://konkanillm--kiku-yue2-engine-web.modal.run`.
-- Secrets `MODAL_PROXY_KEY` and `MODAL_PROXY_SECRET`: a Modal proxy token pair.
+- Variable `MODAL_ENGINE_ORIGIN`: `https://konkanillm--kiku-acestep15-engine-web.modal.run`, the ACE-Step 1.5 app.
+- Variable `MODAL_YUE2_ORIGIN`: `https://konkanillm--kiku-yue2-engine-web.modal.run`, the YuE2-Turbo app.
+- Secrets `MODAL_PROXY_KEY` and `MODAL_PROXY_SECRET`: one Modal proxy auth token (`wk-…` and `ws-…`) that opens both apps. Without them every generation answers "The Modal GPU connection is not configured."
 - Optional `NEXT_PUBLIC_HF_*_SPACE` and `NEXT_PUBLIC_HF_*_ORIGIN` overrides for each engine, read at build time; see `env.example`.
 
 The app publishes its own OAuth client as a Client ID Metadata Document at
@@ -153,7 +161,7 @@ third-party cookies. Backend score downloads expire after 24 hours.
 The Kiku AI Flutter app (`kiku_app` in this repository) signs in with Hugging Face on the
 device, using this app's OAuth client and the `kikuai://oauth/callback` redirect listed in
 `/oauth/client`, or with a pasted access token. It calls the authenticated routes
-(`/api/modal/jobs`, `/api/modal/file`, `/api/modal/cover`) with the user's token as
+(`/api/modal/jobs` and `/api/modal/file`) with the user's token as
 `Authorization: Bearer hf_…`. The server checks the token with Hugging Face's `whoami-v2`, keeps
 the answer for five minutes, and skips the same-origin check for these requests, which carry no
 cookie. A request with an `Authorization` header never falls back to the session cookie.
@@ -167,9 +175,10 @@ Audio for transcription must be 5 seconds to 10 minutes and under 100 MB. Audio 
 from the studio must be 3 seconds to 4 minutes (stem splits up to 6 minutes). The whole recording is
 validated and submitted; longer input is rejected, not silently truncated.
 
-YuE2-Turbo generation uses Modal and does not consume the user's
+ACE-Step 1.5 and YuE2-Turbo generation uses Modal and does not consume the user's
 Hugging Face ZeroGPU allowance. Remaining ZeroGPU jobs use that user's allowance.
-Each Modal model has one GPU worker and queues inference requests.
+Each Modal model has one GPU worker and queues inference requests. ACE-Step 1.5 rewrites
+3 to 90 seconds at a time.
 
 A band follows the beat grid and chords measured from your take, not its phrasing, because
 ACE-Step's Singing2Accompaniment ControlNet is unreleased. Steady singing follows well; a take
@@ -182,6 +191,15 @@ Review AI notation before performing. The model weights are CC BY-NC 4.0
 
 ## Checks
 
-`npm run typecheck` and `npm run build` verify the production frontend.
-Before publishing, verify real Hugging Face login, full audio processing,
-score playback and editing, both themes, keyboard controls and reduced motion.
+`npm run typecheck` and `npm run build` verify the production frontend, and
+`node scripts/waveform.test.mjs` the studio's waveform, time and selection helpers.
+
+Kiku accounts ([docs/kiku-accounts.md](docs/kiku-accounts.md)) can be exercised without a
+Supabase project: `scripts/fake-supabase.mjs` stands in for one, and
+`node --test scripts/auth-flow.test.mjs` runs sign-in, renewal, sign-out and the library
+token against it and a running copy of the app (the commands are at the top of the
+stand-in). That checks the app's side only, so sign in against the real project too.
+
+Before publishing, verify real Hugging Face login, Kiku account sign-in with each method
+the project has on, full audio processing, score playback and editing, both themes,
+keyboard controls and reduced motion.

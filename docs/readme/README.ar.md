@@ -50,7 +50,7 @@ flowchart LR
     ext["إضافة Chrome"]
   end
   server["Kiku-AI Space<br>خادم Next.js"]
-  modal["وحدات GPU خاصة على Modal<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["وحدات GPU خاصة على Modal<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · كلمات · ACE-Step 1"]
   hub["Hugging Face Hub<br>مجموعة بياناتك kiku-ai-library"]
   web --> server
@@ -231,7 +231,7 @@ Docker يعمل على المعالج. يحتاج ACE-Step 1.5 إلى Python 3.1
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2 وYuE2 وACE-Step وDemucs وعميل OAuth |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5 (turbo وbase والمخطِّط 1.7B) وDemucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | واجهة Next.js وخادمها |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | واجهة التفريغ الأصلية، وما زالت الافتراضية للإضافة |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | واجهة التفريغ الأصلية، وما زالت الافتراضية للإضافة |
 
 الشيفرة المصدرية: `outputs/kiku-engine-space` و`outputs/kiku-acestep15-space` و`outputs/kiku-ai`. انشر
 باستخدام `work/deploy_kiku_spaces.py` و`work/deploy_kiku_app.py` (كلاهما يقرأ `HF_TOKEN`). كل نشر لـ
@@ -245,7 +245,7 @@ API، ولقطات لذاكرة المعالج، وتقليص الحجم إلى 
 الأصلية ولقطات استيراد على المعالج. يتيح Generate اختيار YuE2 أو ACE-Step 1.5 في وضعي Simple وCustom.
 أما SheetSage2 وACE-Step 1 ومهام المسارات والكلمات المستقلة فما زالت تستخدم Hugging Face.
 
-`outputs/score-studio-api` و`outputs/kiku-yue2-space` و`outputs/kiku-acestep-space` هي Spaces قديمة
+`outputs/kiku-transcription-api` و`outputs/kiku-yue2-space` و`outputs/kiku-acestep-space` هي Spaces قديمة
 بنموذج واحد حلّ محلها غيرها، وتُحفظ إلى أن يُستخدم المحرك المدمج استخدامًا فعليًا. `outputs/sheetsage2-space`
 هو تطبيق Gradio الأصلي. يحتوي `work` على سكربتات النشر والتحقق. استضافة أكثر من Space اثنين بـ ZeroGPU
 على حساب واحد تتطلب PRO.
@@ -311,5 +311,4 @@ GitHub Actions:
 الخطوط الصوتية (soundfonts) في `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`، وإشعارات الخطوط في
 `outputs/kiku-ai/public/fonts/README.md`، وإشعارات abcjs المرفقة ترافق نسخها.
 
-كان اسم Kiku AI سابقًا Score Studio؛ وما زال تدوين النوتة أحد أوضاعه. اسم هذا المستودع `musical`. مجلد المشروع
-الأصلي: `E:\ScoreStudio`.
+اسم هذا المستودع `musical`.

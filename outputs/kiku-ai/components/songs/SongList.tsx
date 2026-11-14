@@ -5,13 +5,13 @@ import {Download,Pause,Play,SlidersHorizontal,Trash2,X,Check,CloudOff,ImagePlus,
 import SongArt from './SongArt';
 import LyricsDialog from './LyricsDialog';
 import {usePlayer} from '@/components/shell/Player';
-import {modelLabel} from '@/lib/studio/models';
+import {modelLabel,modelOf} from '@/lib/studio/models';
 import type {Item,Making} from './useSongs';
 import {Skeleton} from '@/components/Skeleton';
 
 const clock=(s:number)=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-/** A song's model by name; ACE-Step 1.5 is no longer offered, but songs made with it keep its name. */
-export const label=(model:string)=>model==='ace15'?'ACE-Step 1.5':model==='yue2'||model==='ace1'?modelLabel(model):model;
+/** A song's model by name. A model this app does not know (saved by another version) shows as it was saved. */
+export const label=(model:string)=>{const known=modelOf(model);return known?modelLabel(known):model;};
 /** A song's own page, which works for anyone once it is public and for its owner always. */
 export const songPath=(handle:string,id:string)=>`/song/${encodeURIComponent(handle)}/${encodeURIComponent(id)}`;
 

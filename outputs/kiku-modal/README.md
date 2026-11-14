@@ -1,22 +1,38 @@
 # Kiku music generation on Modal
 
-Deployment of Kiku's existing ACE-Step 1.5 backend. The deployment
-uses the same vendored model runtime and task adapters as `../kiku-acestep15-space`.
-The web app routes ACE-Step 1.5 tasks through its authenticated `/api/modal/jobs`
-route and downloads results through user-bound `/api/modal/file` tickets. Set
-`MODAL_ENGINE_ORIGIN`, `MODAL_PROXY_KEY`, and `MODAL_PROXY_SECRET` on the frontend
-server. YuE2 uses its own private `kiku-yue2` L40S worker, configured with
-`MODAL_YUE2_ORIGIN` and the same server-only proxy credentials. Both Simple and
-Custom on Generate allow choosing ACE-Step 1.5 or YuE2. Simple mode uses the
-ACE-Step planner to write style and lyrics, then the chosen model makes the audio.
-Standalone transcription, lyrics and stems still use Hugging Face.
+Kiku AI's two music models run here, each as its own private Modal app on one L40S
+that scales to zero. The web app (`../kiku-ai`) and the Flutter app send every
+ACE-Step 1.5 and YuE2-Turbo job to the web app's authenticated `/api/modal/jobs`
+route, which picks the Modal app from the job's model, and download results through
+user-bound `/api/modal/file` tickets. No job is tried on ZeroGPU first and none falls
+back to it: both apps must be deployed.
+
+| Modal app | File | Frontend variable | Jobs the web app sends (endpoint) |
+| --- | --- | --- | --- |
+| `kiku-acestep15` | `modal_app.py` | `MODAL_ENGINE_ORIGIN` | song (`/song`), instrumental (`/instrumental`), restyle (`/remix`), rewrite of 3 to 90 seconds (`/repaint`), extend (`/extend`), new part (`/part`), Simple mode's style and lyrics (`/sample`), Enhance (`/enhance`) |
+| `kiku-yue2` | `yue2_app.py` | `MODAL_YUE2_ORIGIN` | song (`/song`), score planning (`/plan_score`), score-based instrumental (`/score_instrumental`), cover (`/restage`) |
+
+Set those two variables and the secrets `MODAL_PROXY_KEY` and `MODAL_PROXY_SECRET` (one
+Modal proxy auth token opens both apps) on the frontend server; see
+`../kiku-ai/env.example`. Both Simple and Custom on Generate allow choosing YuE2-Turbo
+or ACE-Step 1.5. Simple mode uses the ACE-Step planner to write style and lyrics, then
+the chosen model makes the audio, so a YuE2-Turbo song in Simple mode wakes both
+workers. Transcription (SheetSage2), stems (Demucs), lyrics (HeartTranscriptor), song
+artwork and ACE-Step 1 rewrites outside 3 to 90 seconds still run on Hugging Face
+ZeroGPU with the user's own token.
+
+The ACE-Step 1.5 deployment uses the same vendored model runtime and task adapters as
+`../kiku-acestep15-space`.
 
 The YuE2 worker reuses `../kiku-engine-space`'s song, instrumental, score planning,
-cover and accompaniment adapters. It uses the native PyTorch backend, pinned
+cover and accompaniment adapters. It runs YuE2-Turbo (the autoregressive stage on
+vLLM, falling back to PyTorch for guidance above 1), pinned
 YuE2/VAE weights from `yue2-model-revisions.json`, separate persistent Volumes,
 CPU import snapshots, zero minimum workers, one maximum worker and 120 idle
 seconds before scale-down. YuE2 and its VAE are fetched on CPU before serving;
 HeartTranscriptor (lyrics), SheetSage2 and Demucs are cached for recording-conditioned jobs.
+That engine's ACE-Step 1 and Qwen3 writer endpoints are mounted too, but their weights
+are not prepared here and nothing calls them.
 
 ```powershell
 python -m modal run --env main outputs/kiku-modal/yue2_app.py::prepare

@@ -1,5 +1,5 @@
 ---
-title: Score Studio API
+title: Kiku Transcription API
 emoji: 🎼
 colorFrom: yellow
 colorTo: red
@@ -16,9 +16,9 @@ tags:
   - music-transcription
 ---
 
-# Score Studio API
+# Kiku Transcription API
 
-A separate ZeroGPU engine for Score Studio, built by [Reubencf](https://huggingface.co/Reubencf).
+A separate ZeroGPU engine for Kiku AI, built by [Reubencf](https://huggingface.co/Reubencf).
 
 `/transcribe` accepts audio, start seconds, duration seconds (5–600), melody-only and piano-preview flags.
 Returns status, score images, PDF, piano WAV, downloads (ABC, MIDI, ZIP) and editable ABC notation.
@@ -27,5 +27,5 @@ Call with the signed-in user's Hugging Face token to use that user's ZeroGPU all
 
 The model produces a lead sheet of melody and chord symbols; review AI notation before performing.
 SheetSage2 weights are licensed CC BY-NC 4.0 (non-commercial).
-The OAuth metadata endpoint supports Score Studio and its local development callback using PKCE;
+The OAuth metadata endpoint supports Kiku AI and its local development callback using PKCE;
 it requests only the user's public profile, without repository access.

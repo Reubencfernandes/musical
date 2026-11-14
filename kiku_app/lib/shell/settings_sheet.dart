@@ -108,7 +108,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             const Text('Servers', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(
-              'Kiku AI runs ACE-Step 1.5, YuE2 and cover art on private Modal GPUs; the engine Space runs transcription, stems and ACE-Step 1 on your Hugging Face allowance.',
+              'Kiku AI runs ACE-Step 1.5 and YuE2 on private Modal GPUs; the engine Space runs transcription, stems, lyrics and ACE-Step 1 on your Hugging Face allowance.',
               style: TextStyle(fontSize: 12, height: 1.5, color: colors.muted),
             ),
             const SizedBox(height: 12),

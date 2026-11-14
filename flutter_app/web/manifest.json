@@ -1,6 +1,6 @@
 {
-    "name": "score_studio",
-    "short_name": "score_studio",
+    "name": "Kiku AI On-Device",
+    "short_name": "Kiku AI On-Device",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

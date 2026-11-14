@@ -28,7 +28,7 @@
 
 Kiku AI is a music studio built around open models: **ACE-Step** and **YuE2** write and edit
 songs, **SheetSage2** writes sheet music from audio, and **Demucs** splits a mix into stems. It
-comes in three forms that share one set of engines and one library in your Hugging Face account:
+comes in three forms that share one set of engines and one library in your own account:
 
 | | What it is | Where |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ flowchart LR
     ext["Chrome extension"]
   end
   server["Kiku-AI Space<br>Next.js server"]
-  modal["Private Modal GPUs<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["Private Modal GPUs<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · lyrics · ACE-Step 1"]
   hub["Hugging Face Hub<br>your kiku-ai-library dataset"]
   web --> server
@@ -62,10 +62,14 @@ flowchart LR
   app --> hub
 ```
 
-Everyone signs in with Hugging Face. ACE-Step 1.5 and YuE2 run on Kiku's private Modal GPUs
-through the Kiku-AI server. Transcription, stems, lyrics and ACE-Step 1 run on the Kiku-Engine
-Space against each user's own ZeroGPU allowance. Songs, studio projects and scores are saved to a
-private dataset in each user's own account, so work moves between browser and phone.
+People sign in with Hugging Face. A deployment can also offer its own Kiku accounts (Google,
+Apple or an emailed link) by connecting a Supabase project: see
+[Kiku accounts](outputs/kiku-ai/docs/kiku-accounts.md). ACE-Step 1.5 and YuE2-Turbo run only on
+Kiku's private Modal GPUs through the Kiku-AI server; nothing is tried on ZeroGPU first.
+Transcription, stems, lyrics, cover art and ACE-Step 1 (kept for rewrites shorter than 3 seconds
+or longer than 90) run on Hugging Face Spaces against each user's own ZeroGPU allowance. Songs,
+studio projects and scores are saved to a private dataset in a Hugging Face user's own account,
+or to the deployment's own storage for a Kiku account, so work moves between browser and phone.
 
 ## Web app
 
@@ -238,7 +242,7 @@ engine's stack, so it has its own Space with the same endpoint names:
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2, YuE2, ACE-Step, Demucs, and the OAuth client |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5 (turbo, base and the 1.7B planner) and Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | The Next.js interface and server |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | The original transcription API, still the extension's default |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | The original transcription API, still the extension's default |
 
 Sources: `outputs/kiku-engine-space`, `outputs/kiku-acestep15-space` and `outputs/kiku-ai`. Deploy with
 `work/deploy_kiku_spaces.py` and `work/deploy_kiku_app.py` (both read `HF_TOKEN`). Each deploy of
@@ -248,14 +252,14 @@ The ACE-Step 1.5 Modal backend is deployed in the active `konkanillm`
 workspace. Source, setup commands, and measured cold/warm timings are in
 [the Modal deployment notes](outputs/kiku-modal/README.md) and
 [the trial report](outputs/kiku-modal/TEST_RESULTS.md). It uses one L40S worker with private
-API access, CPU memory snapshots, and scale-to-zero. The web app routes ACE-Step
-1.5 generation and planning through authenticated server routes to Modal.
-YuE2 runs on its own private Modal L40S worker (`kiku-yue2`), using the native
-PyTorch runtime and CPU import snapshots. Generate allows choosing YuE2 or
-ACE-Step 1.5 in both Simple and Custom mode. SheetSage2, ACE-Step 1 and
-standalone stem/lyrics jobs still use Hugging Face.
+API access, CPU memory snapshots, and scale-to-zero. The web app routes every
+ACE-Step 1.5 and YuE2-Turbo job through authenticated server routes to Modal.
+YuE2-Turbo runs on its own private Modal L40S worker (`kiku-yue2`), with its
+autoregressive stage on vLLM and CPU import snapshots. Generate allows choosing
+YuE2-Turbo or ACE-Step 1.5 in both Simple and Custom mode. SheetSage2, stems,
+lyrics, cover art and ACE-Step 1 rewrites still use Hugging Face.
 
-`outputs/score-studio-api`, `outputs/kiku-yue2-space` and `outputs/kiku-acestep-space` are the
+`outputs/kiku-transcription-api`, `outputs/kiku-yue2-space` and `outputs/kiku-acestep-space` are the
 superseded single-model Spaces, kept until the merged engine has run in earnest.
 `outputs/sheetsage2-space` is the original Gradio implementation. `work` holds deployment and
 verification scripts. Hosting more than two ZeroGPU Spaces on one account requires PRO.
@@ -325,5 +329,4 @@ is Apache 2.0 and Demucs is MIT. Soundfont attribution is in
 `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`, font notices are in
 `outputs/kiku-ai/public/fonts/README.md`, and the bundled abcjs notices travel with its copies.
 
-Kiku AI was formerly called Score Studio; notation remains one of its modes. This repository is
-named `musical`. Original project folder: `E:\ScoreStudio`.
+This repository is named `musical`.

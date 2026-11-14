@@ -1,4 +1,4 @@
-// Calls a SheetSage2 Gradio Space's /transcribe endpoint (Score-Studio-API by default)
+// Calls a SheetSage2 Gradio Space's /transcribe endpoint (the Kiku Transcription API Space by default)
 // and brings the returned files back as blobs, so they outlive the Space's 24 h cache.
 export const DEFAULT_SPACE = 'Reubencf/Score-Studio-API';
 

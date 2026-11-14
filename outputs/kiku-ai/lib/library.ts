@@ -6,6 +6,7 @@ import type {Meta} from '@/lib/jobs';
 import type {ScoreTiming} from '@/lib/types';
 import {clearCovers} from '@/lib/song-covers';
 import {forgetShared} from '@/lib/shared';
+import {forgetLibraryAccess,kikuStore} from '@/lib/kiku-storage';
 
 /**
  * Each user's library: a private dataset in their own Hugging Face account,
@@ -19,6 +20,11 @@ import {forgetShared} from '@/lib/shared';
  *
  * The Flutter app has no MP3 encoder, so its songs and scores keep their audio
  * as FLAC or WAV and name the file in the JSON's `audio` field.
+ *
+ * A Kiku account (signed in with Google, Apple or email) has no Hugging Face
+ * account to keep a dataset in. Its library is the same files in the same
+ * layout, in the project's own storage: see lib/kiku-storage.ts. Everything
+ * below the four file operations is shared by both.
  */
 export const LIBRARY='kiku-ai-library';
 
@@ -48,13 +54,16 @@ function audioPath(folder:'songs'|'scores',item:{id:string;audio?:string}){
 
 export const newId=()=>Date.now().toString(36)+'-'+crypto.randomUUID().slice(0,8);
 
-let me:Promise<{handle:string;storage:boolean}>|null=null;
+let me:Promise<{handle:string;storage:boolean;kiku:boolean}>|null=null;
+/** Who is signed in, and where their library is kept: `kiku` is a Kiku account's own storage, otherwise their Hugging Face dataset. */
 async function account(){
- me??=fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(!d.user)throw new Error('Sign in to use your library.');return {handle:String(d.user.handle||d.user.name),storage:!!d.user.storage};});
+ me??=fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(!d.user)throw new Error('Sign in to use your library.');return {handle:String(d.user.handle||d.user.name),storage:!!d.user.storage,kiku:d.user.provider==='supabase'};});
  return me.catch(error=>{me=null;throw error;});
 }
-/** Forget the cached account, after the user signs in again with more permissions. */
-export function refreshAccount(){me=null;ready=null;clearCovers();forgetShared();}
+/** Forget the cached account, after the user signs in again (as someone else, or with more permissions). */
+export function refreshAccount(){me=null;ready=null;forgetLibraryAccess();clearCovers();forgetShared();}
+/** A file's type is taken from its name: neither store can be relied on to remember it. */
+const typed=(path:string,blob:Blob)=>new Blob([blob],{type:path.endsWith('.webp')?'image/webp':AUDIO_TYPES[path.split('.').pop()||'']||blob.type});
 
 const status=(error:unknown)=>Number((error as {statusCode?:number})?.statusCode)||0;
 let ready:Promise<RepoId>|null=null;
@@ -72,17 +81,20 @@ async function library(create:boolean):Promise<{repo:RepoId;accessToken:string}>
  return {repo:await ready.catch(error=>{throw [401,403].includes(status(error))?new NeedsStorage():error;}),accessToken};
 }
 async function upload(files:{path:string;content:Blob}[],title:string){
+ if((await account()).kiku)return kikuStore.upload(files);
  const {repo,accessToken}=await library(true);
  try{await uploadFiles({repo,accessToken,files,commitTitle:title});}
  catch(error){throw [401,403].includes(status(error))?new NeedsStorage():error;}
 }
 async function remove(paths:string[],title:string){
+ if((await account()).kiku)return kikuStore.remove(paths);
  const {repo,accessToken}=await library(true);
  try{await deleteFiles({repo,accessToken,paths,commitTitle:title});}
  catch(error){throw [401,403].includes(status(error))?new NeedsStorage():error;}
 }
 /** A file from the library, or null when it (or the library) does not exist yet. */
 async function read(path:string){
+ if((await account()).kiku){const blob=await kikuStore.read(path);return blob?typed(path,blob):null;}
  const {repo,accessToken}=await library(false);
  try{
   const file=await downloadFile({repo,accessToken,path});
@@ -94,6 +106,7 @@ async function read(path:string){
 async function readJson<T>(path:string){const blob=await read(path);return blob?JSON.parse(await blob.text()) as T:null;}
 /** Paths in one folder, newest first: ids start with their creation time. */
 async function folder(path:string){
+ if((await account()).kiku)return (await kikuStore.folder(path)).sort((a,b)=>b.path.localeCompare(a.path));
  const {repo,accessToken}=await library(false);
  const found:{path:string;type:string}[]=[];
  try{for await(const entry of listFiles({repo,accessToken,path}))found.push(entry);}

@@ -208,7 +208,7 @@ class _StudioScreenState extends State<StudioScreen> {
       if (Platform.isIOS) {
         selected =
             await const MethodChannel(
-              'score_studio/audio',
+              'kiku_ai/audio',
             ).invokeMethod<String>('decode', {
               'path': path,
               'output':
@@ -318,7 +318,7 @@ class _StudioScreenState extends State<StudioScreen> {
               padding: const EdgeInsets.all(24),
               children: [
                 Text(
-                  'Score Studio',
+                  'Kiku AI',
                   style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),

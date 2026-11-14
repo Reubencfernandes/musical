@@ -1,4 +1,4 @@
-// Score Studio's dot-grid graphics: animated performers, waveforms and the
+// Kiku AI's dot-grid graphics: animated performers, waveforms and the
 // clip timeline, drawn as dots on a fixed grid in the page's accent colour.
 
 const POSE_COUNT = 16;
@@ -77,7 +77,7 @@ export function animatePerformer(canvas, name = PERFORMERS[0]) {
 }
 
 /**
- * A live waveform on the dot grid, animated at 30 fps like Score Studio's job
+ * A live waveform on the dot grid, animated at 30 fps like Kiku AI's job
  * waveform: columns scroll left and swell with the sound level `level()`
  * (0–1), and breathe gently while the level is low. Returns a stop function.
  */

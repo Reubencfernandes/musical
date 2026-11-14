@@ -557,6 +557,8 @@
  --mute: #e4b65b;
  --solo: #79c9a3;
  --track-header: 244px;
+ --range-handle: 12px;
+ --range-edge: 8px;
  color-scheme: dark;
  @apply text-ink;
  background: var(--paper);
@@ -796,6 +798,45 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  }
 }
 
+/*Input level and running time while a take records: a silent microphone shows here first.*/
+
+.rec-monitor {
+ @apply flex flex-none items-center gap-2 h-[34px] rounded-[22px] whitespace-nowrap;
+ padding: 0 12px;
+ background: #19191c;
+ box-shadow: inset 0 0 0 1px #ff563b55;
+ font: 11px ui-monospace,SFMono-Regular,Consolas,monospace;
+ @apply font-semibold tabular-nums;
+}
+
+.rec-level {
+ @apply relative block w-13 h-[6px] rounded-[3px] overflow-hidden;
+ background: #2c2c31;
+}
+
+.rec-level i {
+ @apply absolute inset-0;
+ transform: scaleX(0);
+ transform-origin: left;
+ background: linear-gradient(to right,#79c9a3 0 62%,#e4b65b 62% 84%,#ff563b 84%);
+}
+
+.rec-monitor.quiet .rec-level {
+ @apply hidden;
+}
+
+.rec-quiet {
+ color: var(--mute);
+}
+
+.rec-quiet:empty {
+ @apply hidden;
+}
+
+.rec-time {
+ @apply text-[#ffab9b];
+}
+
 .lcd {
  @apply flex items-center gap-[13px];
  background: #19191c;
@@ -856,6 +897,12 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  scrollbar-color: #343439 #111113;
 }
 
+/*The timeline takes focus when it is clicked, and when a selection control is cleared away from under it. It is a place for keys to land, not a control, so it shows no ring.*/
+
+.arrangement:focus-visible {
+ outline: none;
+}
+
 .arr-canvas {
  @apply relative min-h-full;
 }
@@ -881,6 +928,40 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  @apply flex items-center gap-[7px];
 }
 
+/*With time selected, the corner holds its start and end as fields that can be typed over.*/
+
+.range-fields {
+ @apply flex items-center gap-1 w-full min-w-0 tracking-normal;
+ @apply text-[#9c9ca5];
+}
+
+.range-time {
+ @apply flex-none w-[50px] h-[22px] p-0 rounded-[4px] text-center;
+ background: #29292e;
+ border: 1px solid #44444e;
+ @apply text-[#e8e8ee];
+ font: 10px ui-monospace,Consolas,monospace;
+ @apply tabular-nums;
+}
+
+.range-time:hover {
+ border-color: #62626e;
+}
+
+.studio .range-time:focus-visible {
+ border-color: var(--accent);
+ outline-offset: 1px;
+}
+
+.range-length {
+ @apply flex-1 min-w-0 pl-1 whitespace-nowrap overflow-hidden tabular-nums;
+ font: 10px ui-monospace,Consolas,monospace;
+}
+
+.range-fields .ms {
+ @apply text-[#9c9ca5];
+}
+
 .ruler {
  @apply relative;
  cursor: text;
@@ -897,13 +978,21 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  @apply pointer-events-none;
 }
 
+/*The playhead's handle scrubs. It keeps to the foot of the ruler, so a drag anywhere above it still selects time.*/
+
 .ruler-head {
  @apply absolute bottom-0;
- @apply -left-[5px] w-0 h-0;
+ @apply -left-2 w-4 h-[14px] z-3;
+ cursor: ew-resize;
+}
+
+.ruler-head:after {
+ content: '';
+ @apply absolute bottom-0;
+ @apply left-[3px] w-0 h-0;
  border: 5px solid transparent;
  border-bottom: 0;
  border-top: 7px solid var(--accent);
- @apply pointer-events-none z-3;
 }
 
 .ruler-loop {
@@ -917,6 +1006,44 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  inset-block: 0;
  background: #ff713325;
  @apply pointer-events-none;
+}
+
+/*The selected stretch reads out its start, end and length, and each edge has a handle to drag.*/
+
+.range-readout {
+ @apply absolute top-[2px] z-4 ml-1 rounded-[3px] whitespace-nowrap pointer-events-none;
+ padding: 1px 5px;
+ background: #3b2012;
+ @apply text-[#ffd2b8];
+ font: 9px/11px ui-monospace,Consolas,monospace;
+ @apply tabular-nums;
+}
+
+.range-readout b {
+ @apply font-normal ml-[6px] pl-[6px];
+ border-left: 1px solid #ffd2b855;
+}
+
+.studio .range-handle {
+ --grip: #3b1a08;
+ @apply absolute top-0 bottom-0 z-5 p-0 touch-none;
+ width: var(--range-handle);
+ background: var(--accent) linear-gradient(var(--grip),var(--grip)) center/2px 12px no-repeat;
+ border-radius: 0 4px 4px 0;
+ cursor: ew-resize;
+}
+
+.studio .range-handle.start {
+ border-radius: 4px 0 0 4px;
+}
+
+.studio .range-handle:hover {
+ background-color: #ff864f;
+}
+
+.studio .range-handle:focus-visible {
+ outline: 2px solid #fff;
+ outline-offset: -2px;
 }
 
 .ruler-ghost {
@@ -1253,6 +1380,90 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  box-shadow: inset 1px 0 var(--accent),inset -1px 0 var(--accent);
 }
 
+/*Either edge of the selection can be dragged from any lane it crosses.*/
+
+.range-edge {
+ @apply absolute top-0 bottom-0 pointer-events-auto touch-none;
+ left: calc(var(--range-edge)/-2);
+ width: var(--range-edge);
+ cursor: ew-resize;
+}
+
+.range-edge.end {
+ @apply left-auto;
+ right: calc(var(--range-edge)/-2);
+}
+
+.range-edge:hover {
+ background: #ff713366;
+}
+
+/*Where dragged audio will land: the lane lights up and a line marks the time.*/
+
+.drop-marker {
+ @apply absolute left-0 right-0 z-7 pointer-events-none;
+ background: #ff713314;
+ box-shadow: inset 0 1px #ff713359,inset 0 -1px #ff713359;
+}
+
+.drop-marker.fresh {
+ background: repeating-linear-gradient(-45deg,#ff71331f 0 8px,#ff71330a 8px 16px);
+}
+
+.drop-marker i {
+ @apply absolute top-0 bottom-0 w-[2px] -ml-[1px];
+ background: var(--accent);
+}
+
+.drop-marker span {
+ @apply absolute top-1 left-[5px] rounded-[4px] whitespace-nowrap not-italic font-semibold;
+ padding: 2px 6px;
+ background: var(--accent);
+ @apply text-[#1a0a02];
+ font: 600 10px/13px ui-monospace,Consolas,monospace;
+ @apply tabular-nums;
+}
+
+/*A take while it records: the clip's shape in the recording colour, growing with the input.*/
+
+.studio .live-clip {
+ --live-wave: #1c0806;
+ @apply min-w-[2px] pointer-events-none z-2;
+ background-color: #a04a3e;
+ box-shadow: inset 0 0 0 1px #ff8a7566,inset 0 -2px #ffb3a599;
+}
+
+.live-clip .clip-head {
+ @apply text-[#fff];
+ text-shadow: 0 1px 2px #4a1711;
+ background: linear-gradient(#a04a3e99,transparent);
+}
+
+.lane.live-row {
+ background: #ff563b0a;
+}
+
+.track-head.live-head {
+ border-left: 3px solid var(--rec);
+ background: #1a1516;
+}
+
+.live-dot {
+ @apply flex-none self-center w-2 h-2;
+ margin: 0 12px 0 14px;
+ @apply rounded-[50%];
+ background: var(--rec);
+ animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+.live-head .track-main {
+ @apply justify-center gap-[6px];
+}
+
+.live-head .job-status {
+ @apply text-[#ffab9b];
+}
+
 .studio .playhead {
  @apply absolute top-0;
  @apply left-0 w-[1px];
@@ -1398,6 +1609,76 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
 .empty-formats {
  @apply block mt-4 text-[10px];
  @apply text-[#55555f];
+}
+
+/*The empty project's way in: a target to drop audio on, which is also a button that opens the file picker.*/
+
+.empty-drop {
+ @apply flex items-center justify-center gap-2 h-9 rounded-[22px] text-[12px];
+ padding: 0 16px;
+ border: 1px dashed #6b6b78;
+ @apply text-[#e2e2e7];
+}
+
+.empty-drop:hover {
+ border-color: var(--accent);
+ background: #ff71330d;
+}
+
+.empty-drop>svg {
+ @apply flex-none text-accent;
+}
+
+.drop-short {
+ @apply hidden;
+}
+
+/*Files dragged in from outside: the whole studio says so, and what a drop here will do.*/
+
+.drop-overlay {
+ @apply absolute inset-0 z-40 pointer-events-none flex items-start justify-center;
+ /*The card sits over the header, clear of the lanes being aimed at.*/
+ padding-top: 5px;
+ background: #0b0b0d59;
+ outline: 2px dashed var(--accent);
+ outline-offset: -8px;
+ border-radius: 16px;
+}
+
+.drop-overlay.wrong {
+ outline-color: var(--mute);
+}
+
+.drop-card {
+ @apply flex items-center gap-3 rounded-[14px];
+ max-width: calc(100% - 40px);
+ padding: 7px 18px 7px 8px;
+ background: #202025;
+ border: 1px solid var(--accent);
+ box-shadow: 0 12px 36px #0009;
+}
+
+.drop-overlay.wrong .drop-card {
+ border-color: var(--mute);
+}
+
+.drop-symbol {
+ @apply grid place-items-center flex-none w-9 h-9 rounded-[9px] text-accent;
+ background: #ff71331f;
+}
+
+.drop-overlay.wrong .drop-symbol {
+ color: var(--mute);
+ background: #e4b65b1f;
+}
+
+.drop-card strong {
+ @apply block text-[13px] font-medium;
+}
+
+.drop-card small {
+ @apply block mt-[2px] text-[11px] leading-[1.35];
+ @apply text-[#b4b4be];
 }
 
 /*Floating assistant; detailed controls open above the prompt.*/
@@ -2332,6 +2613,9 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  .tool-hint {
   @apply hidden;
  }
+ .studio-transport.recording .lcd-bars,.studio-transport.recording .lcd>svg {
+  @apply hidden;
+ }
  .zoom-tools {
   @apply ml-auto;
  }
@@ -2402,6 +2686,22 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  .arr-corner {
   padding: 0 10px;
  }
+ .range-fields {
+  @apply gap-[3px];
+ }
+ .range-time {
+  @apply w-11;
+ }
+ .range-length {
+  @apply hidden;
+ }
+ .rec-monitor {
+  @apply gap-[6px];
+  padding: 0 9px;
+ }
+ .rec-level {
+  @apply w-9;
+ }
  .timebar-corner {
   @apply pl-[10px];
  }
@@ -2454,6 +2754,16 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  .arr-empty {
   @apply min-h-55;
   height: calc(100% - 170px);
+ }
+ .empty-state .empty-drop {
+  @apply h-8 text-[11px];
+  padding: 0 11px;
+ }
+ .drop-long {
+  @apply hidden;
+ }
+ .drop-short {
+  @apply inline;
  }
  .empty-formats {
   @apply text-[9px];
@@ -2515,6 +2825,21 @@ button.header-pill:hover,a.header-pill:hover,.project-menu summary:hover {
  .studio * {
   animation: none !important;
   transition: none !important;
+ }
+}
+
+/*Fingers and pens get wider handles on the selection and the playhead.*/
+
+@media (pointer:coarse) {
+ .studio {
+  --range-handle: 22px;
+  --range-edge: 20px;
+ }
+ .ruler-head {
+  @apply -left-[14px] w-7 h-5;
+ }
+ .ruler-head:after {
+  @apply left-[9px];
  }
 }
 

@@ -1,4 +1,4 @@
-// Plays the engraved score on Score Studio's sampled piano (FluidR3 GM), note
+// Plays the engraved score on Kiku AI's sampled piano (FluidR3 GM), note
 // for note as written. The scheduler is a port of the Kiku AI web app's
 // lib/score-playback.ts: samples per pitch, queued a second ahead every 100 ms.
 

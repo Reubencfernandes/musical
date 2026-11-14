@@ -50,7 +50,7 @@ flowchart LR
     ext["Chrome 확장 프로그램"]
   end
   server["Kiku-AI Space<br>Next.js 서버"]
-  modal["Modal 비공개 GPU<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["Modal 비공개 GPU<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · 가사 · ACE-Step 1"]
   hub["Hugging Face Hub<br>내 kiku-ai-library 데이터셋"]
   web --> server
@@ -234,7 +234,7 @@ ACE-Step 1.5는 Python 3.11과 Gradio 6이 필요한데 엔진의 환경과 함�
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2, YuE2, ACE-Step, Demucs, OAuth 클라이언트 |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5(turbo, base, 1.7B 플래너)와 Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | Next.js 인터페이스와 서버 |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | 처음 만든 채보 API, 지금도 확장 프로그램의 기본값 |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | 처음 만든 채보 API, 지금도 확장 프로그램의 기본값 |
 
 소스: `outputs/kiku-engine-space`, `outputs/kiku-acestep15-space`, `outputs/kiku-ai`. 배포는
 `work/deploy_kiku_spaces.py`와 `work/deploy_kiku_app.py`로 합니다(둘 다 `HF_TOKEN`을 읽습니다). Kiku-AI Space는
@@ -248,7 +248,7 @@ Modal로 보냅니다. YuE2는 전용 비공개 Modal L40S 워커(`kiku-yue2`)�
 스냅샷으로 실행됩니다. Generate에서는 Simple과 Custom 모드 모두에서 YuE2나 ACE-Step 1.5를 고를 수 있습니다.
 SheetSage2, ACE-Step 1, 단독 스템/가사 작업은 여전히 Hugging Face를 씁니다.
 
-`outputs/score-studio-api`, `outputs/kiku-yue2-space`, `outputs/kiku-acestep-space`는 대체된 단일 모델
+`outputs/kiku-transcription-api`, `outputs/kiku-yue2-space`, `outputs/kiku-acestep-space`는 대체된 단일 모델
 Space로, 통합 엔진이 실제로 충분히 쓰일 때까지 남겨 둡니다. `outputs/sheetsage2-space`는 처음의 Gradio
 구현입니다. `work`에는 배포와 검증 스크립트가 있습니다. 한 계정에서 ZeroGPU Space를 세 개 이상 호스팅하려면
 PRO가 필요합니다.
@@ -315,5 +315,4 @@ YuE2, SheetSage2, DreamLite-base는 CC BY-NC 4.0(비상업적)이고, ACE-Step�
 사운드폰트 출처는 `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`, 글꼴 고지는
 `outputs/kiku-ai/public/fonts/README.md`에 있으며, 함께 들어 있는 abcjs의 고지는 그 사본과 함께 있습니다.
 
-Kiku AI의 예전 이름은 Score Studio였고, 기보는 지금도 모드 중 하나입니다. 이 저장소의 이름은 `musical`입니다.
-원래 프로젝트 폴더: `E:\ScoreStudio`.
+이 저장소의 이름은 `musical`입니다.

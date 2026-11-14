@@ -52,7 +52,7 @@ flowchart LR
     ext["Extension Chrome"]
   end
   server["Space Kiku-AI<br>serveur Next.js"]
-  modal["GPU privés sur Modal<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["GPU privés sur Modal<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Space Kiku-Engine<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · paroles · ACE-Step 1"]
   hub["Hugging Face Hub<br>votre dataset kiku-ai-library"]
   web --> server
@@ -256,7 +256,7 @@ points d'accès :
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2, YuE2, ACE-Step, Demucs et le client OAuth |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5 (turbo, base et le planificateur 1.7B) et Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | L'interface et le serveur Next.js |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | L'API de transcription d'origine, toujours celle par défaut de l'extension |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | L'API de transcription d'origine, toujours celle par défaut de l'extension |
 
 Sources : `outputs/kiku-engine-space`, `outputs/kiku-acestep15-space` et `outputs/kiku-ai`. Déployez avec
 `work/deploy_kiku_spaces.py` et `work/deploy_kiku_app.py` (tous deux lisent `HF_TOKEN`). Chaque
@@ -273,7 +273,7 @@ des instantanés d'import sur CPU. Generate permet de choisir YuE2 ou ACE-Step 1
 mode Custom. SheetSage2, ACE-Step 1 et les tâches isolées de pistes et de paroles passent toujours par
 Hugging Face.
 
-`outputs/score-studio-api`, `outputs/kiku-yue2-space` et `outputs/kiku-acestep-space` sont les anciens
+`outputs/kiku-transcription-api`, `outputs/kiku-yue2-space` et `outputs/kiku-acestep-space` sont les anciens
 Spaces à modèle unique, conservés jusqu'à ce que le moteur fusionné ait vraiment fait ses preuves.
 `outputs/sheetsage2-space` est l'implémentation Gradio d'origine. `work` contient les scripts de
 déploiement et de vérification. Héberger plus de deux Spaces ZeroGPU sur un même compte nécessite PRO.
@@ -347,5 +347,4 @@ ACE-Step est sous Apache 2.0 et Demucs sous MIT. L'attribution des soundfonts se
 `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`, les mentions des polices dans
 `outputs/kiku-ai/public/fonts/README.md`, et les mentions d'abcjs accompagnent ses copies.
 
-Kiku AI s'appelait auparavant Score Studio ; la notation reste l'un de ses modes. Ce dépôt s'appelle
-`musical`. Dossier d'origine du projet : `E:\ScoreStudio`.
+Ce dépôt s'appelle `musical`.

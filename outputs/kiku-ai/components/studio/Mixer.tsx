@@ -7,7 +7,7 @@ const FLOOR=-60;
 const toDb=(gain:number)=>gain<=0?FLOOR:Math.max(FLOOR,20*Math.log10(gain));
 const toGain=(db:number)=>db<=FLOOR?0:10**(db/20);
 /** Meters read in dB, so a quiet track still moves. */
-const meterHeight=(peak:number)=>peak<=0?0:Math.max(0,Math.min(1,(toDb(peak)-FLOOR)/(6-FLOOR)));
+export const meterHeight=(peak:number)=>peak<=0?0:Math.max(0,Math.min(1,(toDb(peak)-FLOOR)/(6-FLOOR)));
 
 type Props={project:Project;player:Player;master:number;setMaster:(gain:number)=>void;
  change:(id:string,patch:Partial<Track>)=>void;muteTrack:(id:string,mute:boolean)=>void;commitMix:()=>void};

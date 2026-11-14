@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:score_studio/imports/youtube_import.dart';
+import 'package:kiku_ai_ondevice/imports/youtube_import.dart';
 
 class FakeSource implements YoutubeSource {
   final YoutubeAudio audio;

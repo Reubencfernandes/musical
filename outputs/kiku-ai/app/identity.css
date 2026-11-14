@@ -142,6 +142,102 @@ h1,h2,h3,.panel-intro h1 {
  text-underline-offset: 2px;
 }
 
+/* Kiku accounts: Google, Apple and an emailed link, stacked in one column. */
+.sign-in-options {
+ @apply flex flex-col gap-[10px] max-w-[370px];
+}
+
+/* Two classes, so the hub's `a { color: inherit }` does not turn the label the colour of the button. */
+.sign-in-options .provider-sign-in {
+ @apply flex items-center justify-center gap-3 min-h-[50px] rounded-[12px] text-[15px] font-semibold;
+ padding: 0 18px;
+ background: var(--ink);
+ color: var(--paper);
+ transition: transform .2s;
+}
+
+.provider-sign-in:hover {
+ transform: translateY(-1px);
+}
+
+.provider-sign-in svg {
+ @apply flex-none;
+}
+
+.email-sign-in {
+ @apply flex flex-col gap-2;
+}
+
+.sign-in-or {
+ @apply flex items-center gap-3 text-[13px] text-muted;
+ margin: 6px 0 4px;
+}
+
+.sign-in-or::before,.sign-in-or::after {
+ content: '';
+ @apply flex-1 h-px;
+ background: var(--line);
+}
+
+.email-sign-in label {
+ @apply text-[13px] text-muted;
+}
+
+.email-sign-in input {
+ @apply h-[50px] rounded-[12px] text-[15px] text-ink;
+ padding: 0 16px;
+ border: 1px solid color-mix(in srgb,var(--ink) 34%,transparent);
+ background: var(--paper);
+}
+
+.email-sign-in button {
+ @apply flex items-center justify-center gap-[10px] min-h-[50px] rounded-[12px] text-[15px] font-bold;
+ background: var(--accent);
+ color: #1b0d05;
+ transition: transform .2s;
+}
+
+.email-sign-in button:hover:not(:disabled) {
+ transform: translateY(-1px);
+}
+
+.email-sign-in button:disabled {
+ @apply opacity-60 cursor-default;
+}
+
+.email-sent {
+ @apply flex flex-col items-start gap-[6px] rounded-[12px] text-[14px] leading-[1.5];
+ padding: 14px 16px;
+ border: 1px solid var(--line);
+ background: var(--surface);
+}
+
+.email-sent span,.sign-in-aside {
+ @apply text-muted;
+}
+
+.sign-in-aside {
+ @apply text-[13px] leading-[1.7] m-0;
+ margin-top: 8px;
+}
+
+.sign-in-error {
+ @apply text-[13px] leading-[1.5] m-0 text-ink;
+ padding: 9px 12px;
+ @apply rounded-[10px];
+ border: 1px solid #b752324f;
+ background: color-mix(in srgb,var(--accent) 7%,var(--panel));
+}
+
+.sign-in-options .sign-in-aside a,.email-sent .link-button {
+ @apply text-ink underline;
+ text-underline-offset: 2px;
+}
+
+.email-sent .link-button {
+ @apply p-0 min-h-[24px];
+}
+
 .create-score-pill {
  @apply h-[45px] w-[182px] shrink-0 relative overflow-hidden rounded-[100px];
  background: linear-gradient(#343434,#111 60%);
@@ -239,7 +335,7 @@ h1,h2,h3,.panel-intro h1 {
 }
 
 @media (prefers-reduced-motion:reduce) {
- .pill-rest,.pill-hover,.create-score-pill,.hf-sign-in {
+ .pill-rest,.pill-hover,.create-score-pill,.hf-sign-in,.provider-sign-in,.email-sign-in button {
   transition: none;
  }
 }

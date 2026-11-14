@@ -104,7 +104,7 @@ article { display: grid; gap: 22px; align-content: start; min-width: 0; }
 .stepper button:hover:not(:disabled) { color: var(--ink); }
 .stepper output { min-width: 108px; text-align: center; font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* Transport (Score Studio's player bar): stays in view while the pages scroll. */
+/* Transport (Kiku AI's player bar): stays in view while the pages scroll. */
 /* The player and, while it follows the video, the Hear switch under it: they stay in view together. */
 .player-dock { position: sticky; top: 10px; z-index: 6; display: grid; gap: 6px; }
 .transport {

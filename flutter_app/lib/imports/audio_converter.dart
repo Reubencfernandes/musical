@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 Future<void> convertYoutubeAudio(String source, String output) async {
   if (Platform.isIOS || Platform.isMacOS) {
-    await const MethodChannel('score_studio/audio').invokeMethod<String>(
+    await const MethodChannel('kiku_ai/audio').invokeMethod<String>(
       'decode',
       {'path': source, 'output': output, 'excerpt': true},
     );

@@ -1,4 +1,5 @@
 import {type Clip,type Project,audible,clipEnd} from './model';
+import {type LivePeaks,livePeaks,liveSeconds,pushLive} from './waveform';
 
 /** Rate for audio sent to the engine. ACE-Step works at 44.1 kHz, so more would only cost upload time. */
 export const RENDER_RATE=44100;
@@ -75,6 +76,78 @@ export function encodeWav(buffer:AudioBuffer){
 }
 
 export {peaks,peakRate} from './waveform';
+
+/** The largest file the studio takes in. */
+export const MAX_IMPORT=150*1024*1024;
+const AUDIO_NAME=/\.(wav|mp3|m4a|ogg|flac|aac|webm)$/i;
+/** Whether a file says it is audio: by its type, or by its name when the system reports no type. */
+export const isAudioFile=(file:{type:string;name:string})=>file.type.startsWith('audio/')||AUDIO_NAME.test(file.name);
+/**
+ * Whether a file is worth decoding at all. A video is, for its soundtrack, and
+ * so is a file of no stated type; one that names another kind of thing is not.
+ * A file still being dragged has a type but no name yet.
+ */
+export const mayHoldAudio=(file:{type:string;name?:string})=>!file.type||/^(audio|video)\//.test(file.type)||AUDIO_NAME.test(file.name||'');
+
+/**
+ * Listens to a microphone while it records, for the waveform that grows on the
+ * timeline and the input meter. The analyser is read from the page and plays
+ * into nothing, so the input never comes back through the speakers and
+ * reading it cannot hold up the audio thread.
+ */
+export class InputTap{
+ readonly peaks:LivePeaks;
+ /** Peak of the last few milliseconds, 0 to 1+. */
+ level=0;
+ /** False when the browser would not let the stream be heard; the recording itself is unaffected. */
+ readonly hears:boolean;
+ private source:MediaStreamAudioSourceNode|null=null;private meter:AnalyserNode|null=null;
+ private recent=new Float32Array(32768);
+ private began:number;private taken=0;private stopped:number|null=null;
+ private timer:ReturnType<typeof setInterval>|null=null;
+
+ constructor(private ctx:AudioContext,stream:MediaStream){
+  this.peaks=livePeaks(ctx.sampleRate);this.began=ctx.currentTime;
+  try{
+   this.source=ctx.createMediaStreamSource(stream);this.meter=ctx.createAnalyser();
+   // The longest window an analyser keeps: about two thirds of a second between readings loses nothing.
+   this.meter.fftSize=this.recent.length;this.source.connect(this.meter);
+  }catch{this.release();}
+  this.hears=!!this.meter;
+  // Animation frames stop in a background tab; a slow timer keeps the waveform whole until it is seen again.
+  if(this.hears)this.timer=setInterval(()=>this.read(),250);
+ }
+
+ /** Take in what arrived since the last reading. Several loops may call this in one frame. */
+ read(){
+  const meter=this.meter;if(!meter)return this.level;
+  const fresh=Math.floor((this.ctx.currentTime-this.began)*this.ctx.sampleRate)-this.taken;
+  if(fresh<=0)return this.level;
+  meter.getFloatTimeDomainData(this.recent);
+  this.taken+=fresh;pushLive(this.peaks,this.recent,fresh);
+  let peak=0;for(let i=this.recent.length-2048;i<this.recent.length;i++){const v=Math.abs(this.recent[i]);if(v>peak)peak=v;}
+  return this.level=peak;
+ }
+
+ /** Seconds since the tap opened, frozen once it closes. */
+ seconds(){return this.hears?liveSeconds(this.peaks):Math.max(0,(this.stopped??this.ctx.currentTime)-this.began);}
+
+ private release(){
+  try{this.source?.disconnect();this.meter?.disconnect();}catch{}
+  this.source=null;this.meter=null;
+ }
+
+ /** Stop listening. What was heard stays, so the waveform can hold still until the real clip replaces it. */
+ close(){
+  if(this.stopped!==null)return;
+  this.read();this.stopped=this.ctx.currentTime;this.level=0;
+  if(this.timer)clearInterval(this.timer);this.timer=null;
+  this.release();
+ }
+}
+
+/** A take while it is being recorded: where it will land, what it will be called, and the tap that hears it. */
+export type LiveTake={tap:InputTap;start:number;name:string};
 
 type Store=Map<string,AudioBuffer>;
 type RenderOptions={
@@ -207,6 +280,13 @@ export class Player{
   meter.getFloatTimeDomainData(this.scratch);
   let peak=0;for(let i=0;i<this.scratch.length;i++){const v=Math.abs(this.scratch[i]);if(v>peak)peak=v;}
   return peak;
+ }
+
+ /** Listen in on a stream being recorded. An input is only heard while the context runs. */
+ tap(stream:MediaStream){
+  const ctx=this.context();
+  if(ctx.state!=='running')void ctx.resume().catch(()=>{});
+  return new InputTap(ctx,stream);
  }
 
  async decode(data:ArrayBuffer){return this.context().decodeAudioData(data);}

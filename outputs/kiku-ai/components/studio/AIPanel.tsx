@@ -11,7 +11,7 @@ import PromptHelper from './PromptHelper';
 import {type Controls,type Meta,DEFAULT_CONTROLS} from '@/lib/jobs';
 import YuE2Controls from '@/components/songs/YuE2Controls';
 import {SignedOut,runJob} from '@/lib/studio/engine';
-import {MODELS,PREFERRED,SUPPORTS,modelFor,type Model,type Task} from '@/lib/studio/models';
+import {MODELS,SUPPORTS,modelFor,modelLabel,type Model,type Task} from '@/lib/studio/models';
 export type Create={kind:'part';instrument:string;label:string}|{kind:'instrumental'}|{kind:'song'};
 type Action='restyle'|'rewrite'|'cover'|'score'|'stems'|'extend';
 type Menu='model'|'mode'|'harmony'|'instrument'|null;
@@ -35,7 +35,7 @@ export default function AIPanel({project,selection,create,jobs,download,close,ad
  const [restyleStrength,setRestyleStrength]=useState(50),[controls,setControls]=useState<Controls>(DEFAULT_CONTROLS);
  const [measured,setMeasured]=useState<Record<string,Meta>>({}),[enhancing,setEnhancing]=useState(false);
  // Restyle and rewrite keep the recorded voice (the engine lifts it off, changes the music
- // and lays it back on the beat), or let ACE-Step sing the part again from new lyrics.
+ // and lays it back on the beat), or let the model sing the part again from new lyrics.
  const [voice,setVoice]=useState<'keep'|'new'>('keep');
  const closeMenu=useCallback(()=>setMenu(null),[]);
  const target=targetOf(project,selection),sig=target?targetSignature(target):'new:'+create.kind;
@@ -44,11 +44,12 @@ export default function AIPanel({project,selection,create,jobs,download,close,ad
  const read=sheet?.sig===sig?sheet:null,canExtend=!!target?.sole&&!target.range;
  const current=action==='extend'&&!canExtend?'restyle':action;
  const task:Task|null=target?(current==='stems'||current==='score'?null:current):create.kind;
- const model:Model=task?(read&&!target&&create.kind!=='part'?'yue2':modelFor(task,picked??PREFERRED[task]??SUPPORTS[task][0])):'ace1';
+ // A job starts on the first model that can do it. Stems and score reading have no model to choose.
+ const model:Model=task?(read&&!target&&create.kind!=='part'?'yue2':modelFor(task,picked??SUPPORTS[task][0])):SUPPORTS.restyle[0];
  // Only models that can do the chosen job are offered; a score the user edited can only be played by YuE2.
  const modelOptions=useMemo<ComposerOption[]>(()=>task?MODELS.filter(m=>SUPPORTS[task].includes(m.id)
   &&!(read&&m.id!=='yue2'&&!target&&create.kind!=='part')).map(m=>({value:m.id,label:m.label,
-  description:m.id==='yue2'?'Plan and perform melodies, chords and sections':'Generate parts and edit audio directly',icon:m.id==='yue2'?Music2:AudioWaveform,color:m.id==='yue2'?'#b9a2d9':'#e7a887'}))
+  description:m.blurb,icon:m.id==='yue2'?Music2:AudioWaveform,color:m.id==='yue2'?'#b9a2d9':m.id==='ace15'?'#e7a887':'#9fb4c8'}))
   :[{value:current,label:current==='score'?'SheetSage2':'Demucs'}],[task,current,read,target,create.kind]);
  const style=[prompt.trim(),instrument].filter(Boolean).join(', ');
  const hasAudio=project.clips.some(c=>!c.muted),score=read?draftOf(read):undefined;
@@ -82,7 +83,7 @@ export default function AIPanel({project,selection,create,jobs,download,close,ad
  const reshaping=!!target&&(current==='restyle'||current==='rewrite');
  const sung=(!target&&create.kind==='song')||(!!target&&current==='cover'&&mode==='sing')||reshaping&&voice==='new';
  /**
-  * The engine's writer (Qwen3-4B) turns the short description into a full style prompt.
+  * ACE-Step 1.5's planner turns the short description into a full style prompt.
   * With a selection it listens first, so the tempo, key and metre come from the
   * recording; restyle and rewrite then send them along.
   */
@@ -123,7 +124,7 @@ export default function AIPanel({project,selection,create,jobs,download,close,ad
  // Covers, and songs or instrumentals YuE2 makes, take its temperature and guidance.
  const sampling=target?current==='cover':create.kind!=='part'&&model==='yue2';
  const caption=target?current==='cover'?mode==='play'?'YuE2 performs the melody on instruments.':'YuE2 creates new vocals and instruments.':current==='score'?'Review the transcription before changing the music.'
-   :reshaping?voice==='keep'?'Your voice stays. The music under it changes and is locked to your beat.':'ACE-Step sings this part again in a new voice, using your lyrics.'
+   :reshaping?voice==='keep'?'Your voice stays. The music under it changes and is locked to your beat.':modelLabel(model)+' sings this part again in a new voice, using your lyrics.'
    :'A new take appears for you to audition.'
   :create.kind==='part'?'Follow your music with a new '+create.label.toLowerCase()+'.':model==='yue2'?'Plan a score first, or generate a complete take.':'Describe your sound and audition a new take.';
  return <aside className="ai-panel" aria-label="Kiku AI">
@@ -156,7 +157,7 @@ export default function AIPanel({project,selection,create,jobs,download,close,ad
     {!target&&model==='yue2'&&<button type="button" className="score-plan" onClick={plan}><Sparkles size={12}/>{read?'Plan again':'Plan score'}</button>}
    </div>}
    {(modeActive||!target&&create.kind==='instrumental')&&<div className="instrument-choice"><ComposerSelect label="Lead instrument" value={instrument} options={INSTRUMENTS} icon={Piano} open={menu==='instrument'} toggle={()=>setMenu(menu==='instrument'?null:'instrument')} close={closeMenu} change={setInstrument}/></div>}
-   {((!target&&create.kind==='song')||(modeActive&&mode==='sing')||reshaping&&voice==='new')&&<label className="composer-prompt composer-lyrics"><span className="sr-only">Song lyrics</span><textarea aria-label="Song lyrics" value={read?.lyrics??lyrics} onChange={e=>{setLyrics(e.target.value);if(read)setSheet({...read,lyrics:e.target.value});}} rows={3} maxLength={8000} placeholder={reshaping?'Lyrics for this part. ACE-Step sings them in a new voice…':target?'Lyrics matching the recording’s sections (optional)…':'[verse]\nYour words…\n[chorus]'}/></label>}
+   {((!target&&create.kind==='song')||(modeActive&&mode==='sing')||reshaping&&voice==='new')&&<label className="composer-prompt composer-lyrics"><span className="sr-only">Song lyrics</span><textarea aria-label="Song lyrics" value={read?.lyrics??lyrics} onChange={e=>{setLyrics(e.target.value);if(read)setSheet({...read,lyrics:e.target.value});}} rows={3} maxLength={8000} placeholder={reshaping?'Lyrics for this part, sung in a new AI voice…':target?'Lyrics matching the recording’s sections (optional)…':'[verse]\nYour words…\n[chorus]'}/></label>}
    {sampling&&<YuE2Controls value={controls} change={setControls}/>}
    {error&&<p className="ai-error" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={()=>setError('')}><X size={13}/></button></p>}
    <div className="composer-footer"><span className="composer-caption">{target?target.range?(target.end-target.start).toFixed(1)+' s selected':target.clips.length+' selected clip'+(target.clips.length===1?'':'s'):create.kind==='part'?'Adding '+create.label.toLowerCase():create.kind==='song'?'Song with vocals':'New instrumental'}</span><div className="ai-actions">{target&&<details className="selection-download" onToggle={e=>{const menu=e.currentTarget;if(menu.open)setTimeout(()=>{const shut=(ev:PointerEvent)=>{if(!menu.contains(ev.target as Node)){menu.open=false;window.removeEventListener('pointerdown',shut);}};window.addEventListener('pointerdown',shut);},0);}}>

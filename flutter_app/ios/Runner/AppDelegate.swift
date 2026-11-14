@@ -13,8 +13,8 @@ import AVFoundation
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ScoreStudioAudio") else { return }
-    let channel = FlutterMethodChannel(name: "score_studio/audio", binaryMessenger: registrar.messenger())
+    guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KikuAiAudio") else { return }
+    let channel = FlutterMethodChannel(name: "kiku_ai/audio", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
       guard call.method == "decode", let args = call.arguments as? [String: Any],
             let path = args["path"] as? String, let output = args["output"] as? String else {
@@ -31,7 +31,7 @@ import AVFoundation
             let excerpt = args["excerpt"] as? Bool ?? false
             let duration = Double(input.length) / format.sampleRate
             guard format.channelCount <= 2, duration > 0, duration <= (excerpt ? 600 : 180) else {
-              throw NSError(domain: "ScoreStudio", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose a mono or stereo recording up to three minutes long."])
+              throw NSError(domain: "KikuAI", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose a mono or stereo recording up to three minutes long."])
             }
             let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM,
               AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: format.channelCount,
@@ -40,7 +40,7 @@ import AVFoundation
             let target = try AVAudioFile(forWriting: URL(fileURLWithPath: output), settings: settings,
                 commonFormat: format.commonFormat, interleaved: format.isInterleaved)
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192) else {
-              throw NSError(domain: "ScoreStudio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Not enough memory to import audio."])
+              throw NSError(domain: "KikuAI", code: 2, userInfo: [NSLocalizedDescriptionKey: "Not enough memory to import audio."])
             }
             let endFrame = min(input.length, AVAudioFramePosition(format.sampleRate * 180))
             while input.framePosition < endFrame {

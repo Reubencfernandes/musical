@@ -149,6 +149,9 @@ export function soleClip(project:Project,range:Range){
  return clip&&range.tracks.length===1&&clip.start<=range.start+1e-6&&clipEnd(clip)>=range.end-1e-6?clip:null;
 }
 
+/** Which edge of a range a time is nearer: the one Shift+click moves there. */
+export const nearerEdge=(range:Range,time:number)=>Math.abs(time-range.start)<=Math.abs(time-range.end)?'start' as const:'end' as const;
+
 /** Snap a time to the beat grid. */
 export function snap(time:number,bpm:number,division:number){
  if(!division)return time;
@@ -160,6 +163,28 @@ export function formatTime(seconds:number){
  const sign=seconds<0?'-':'';seconds=Math.abs(seconds);
  const m=Math.floor(seconds/60),s=Math.floor(seconds%60),ms=Math.floor((seconds%1)*1000);
  return `${sign}${m}:${String(s).padStart(2,'0')}.${String(ms).padStart(3,'0')}`;
+}
+
+/** Minutes, seconds and tenths: how a selection's edges are shown, and what its time fields take back. */
+export function formatClock(seconds:number){
+ const tenths=Math.round(Math.max(0,seconds)*10),rest=tenths%600;
+ return `${Math.floor(tenths/600)}:${String(Math.floor(rest/10)).padStart(2,'0')}.${rest%10}`;
+}
+
+/** Read a typed time such as `1:23.4`, `83.4` or `1:02:03`. Null when it is not one. */
+export function parseClock(text:string){
+ const parts=text.trim().replace(',','.').split(':');
+ if(parts.length>3)return null;
+ let seconds=0;
+ for(let i=0;i<parts.length;i++){
+  const last=i===parts.length-1;
+  if(!(last?/^(\d+\.?\d*|\.\d+)$/:/^\d+$/).test(parts[i]))return null;
+  const value=Number(parts[i]);
+  // After a colon, minutes and seconds stop at 59.
+  if(i>0&&value>=60)return null;
+  seconds=seconds*60+value;
+ }
+ return Number.isFinite(seconds)?seconds:null;
 }
 
 /** Bars and beats, counted from one like a DAW's position display. */

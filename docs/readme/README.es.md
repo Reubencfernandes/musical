@@ -52,7 +52,7 @@ flowchart LR
     ext["Extensión de Chrome"]
   end
   server["Space Kiku-AI<br>servidor Next.js"]
-  modal["GPU privadas en Modal<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["GPU privadas en Modal<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Space Kiku-Engine<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · letras · ACE-Step 1"]
   hub["Hugging Face Hub<br>tu dataset kiku-ai-library"]
   web --> server
@@ -250,7 +250,7 @@ entorno del motor, así que tiene su propio Space con los mismos nombres de endp
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2, YuE2, ACE-Step, Demucs y el cliente OAuth |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5 (turbo, base y el planificador de 1.7B) y Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | La interfaz y el servidor de Next.js |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | La API de transcripción original, que sigue siendo la predeterminada de la extensión |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | La API de transcripción original, que sigue siendo la predeterminada de la extensión |
 
 Código fuente: `outputs/kiku-engine-space`, `outputs/kiku-acestep15-space` y `outputs/kiku-ai`. Despliega
 con `work/deploy_kiku_spaces.py` y `work/deploy_kiku_app.py` (ambos leen `HF_TOKEN`). Cada despliegue
@@ -266,7 +266,7 @@ propio worker L40S privado en Modal (`kiku-yue2`), con el runtime nativo de PyTo
 importación en CPU. Generate permite elegir YuE2 o ACE-Step 1.5 tanto en modo Simple como Custom.
 SheetSage2, ACE-Step 1 y los trabajos sueltos de pistas y letras siguen usando Hugging Face.
 
-`outputs/score-studio-api`, `outputs/kiku-yue2-space` y `outputs/kiku-acestep-space` son los Spaces
+`outputs/kiku-transcription-api`, `outputs/kiku-yue2-space` y `outputs/kiku-acestep-space` son los Spaces
 antiguos de un solo modelo, que se conservan hasta que el motor unificado se haya usado a fondo.
 `outputs/sheetsage2-space` es la implementación original en Gradio. `work` contiene scripts de
 despliegue y verificación. Alojar más de dos Spaces con ZeroGPU en una cuenta requiere PRO.
@@ -339,5 +339,4 @@ es Apache 2.0 y Demucs es MIT. La atribución de los soundfonts está en
 `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`, los avisos de las fuentes tipográficas en
 `outputs/kiku-ai/public/fonts/README.md`, y los avisos de abcjs acompañan a sus copias.
 
-Kiku AI se llamaba antes Score Studio; la notación sigue siendo uno de sus modos. Este repositorio se
-llama `musical`. Carpeta original del proyecto: `E:\ScoreStudio`.
+Este repositorio se llama `musical`.

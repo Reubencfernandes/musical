@@ -50,7 +50,7 @@ flowchart LR
     ext["Расширение для Chrome"]
   end
   server["Kiku-AI Space<br>сервер Next.js"]
-  modal["Приватные GPU в Modal<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["Приватные GPU в Modal<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · тексты · ACE-Step 1"]
   hub["Hugging Face Hub<br>ваш датасет kiku-ai-library"]
   web --> server
@@ -244,7 +244,7 @@ Docker Space на CPU. ACE-Step 1.5 нужны Python 3.11 и Gradio 6, кото
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2, YuE2, ACE-Step, Demucs и OAuth-клиент |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5 (turbo, base и планировщик на 1.7B) и Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | Интерфейс и сервер на Next.js |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | Исходный API транскрипции, по-прежнему используемый расширением по умолчанию |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | Исходный API транскрипции, по-прежнему используемый расширением по умолчанию |
 
 Исходники: `outputs/kiku-engine-space`, `outputs/kiku-acestep15-space` и `outputs/kiku-ai`. Развёртывание —
 через `work/deploy_kiku_spaces.py` и `work/deploy_kiku_app.py` (оба читают `HF_TOKEN`). Каждое
@@ -260,7 +260,7 @@ Docker Space на CPU. ACE-Step 1.5 нужны Python 3.11 и Gradio 6, кото
 CPU. В Generate можно выбрать YuE2 или ACE-Step 1.5 как в режиме Simple, так и в Custom. SheetSage2,
 ACE-Step 1 и отдельные задачи по стемам и текстам по-прежнему используют Hugging Face.
 
-`outputs/score-studio-api`, `outputs/kiku-yue2-space` и `outputs/kiku-acestep-space` — устаревшие
+`outputs/kiku-transcription-api`, `outputs/kiku-yue2-space` и `outputs/kiku-acestep-space` — устаревшие
 Spaces с одной моделью, которые хранятся, пока объединённый движок как следует не поработает.
 `outputs/sheetsage2-space` — исходная реализация на Gradio. В `work` лежат скрипты развёртывания и
 проверки. Чтобы держать на одном аккаунте больше двух ZeroGPU Spaces, нужен PRO.
@@ -331,5 +331,4 @@ ACE-Step — по Apache 2.0, Demucs — по MIT. Указание авторс
 `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`, сведения о шрифтах — в
 `outputs/kiku-ai/public/fonts/README.md`, а уведомления о прилагаемой abcjs идут вместе с её копиями.
 
-Раньше Kiku AI назывался Score Studio; нотная запись остаётся одним из его режимов. Этот репозиторий
-называется `musical`. Исходная папка проекта: `E:\ScoreStudio`.
+Этот репозиторий называется `musical`.

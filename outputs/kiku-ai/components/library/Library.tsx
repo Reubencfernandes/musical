@@ -35,7 +35,7 @@ export default function Library({user}:{user:User}){
  const counts={songs:songs.songs.length,projects:projects?.length??0,scores:scores?.length??0};
  return <div className="library">
   <header className="lib-head"><div><h1>Library</h1>
-   <p>{user.storage?<>Saved privately to <a href={`https://huggingface.co/datasets/${user.handle}/${LIBRARY}`} target="_blank" rel="noopener noreferrer">{user.handle}/{LIBRARY}</a> on Hugging Face.</>:'Your songs, studio projects and scores, saved to your own Hugging Face account.'}</p></div></header>
+   <p>{user.provider==='supabase'?'Saved privately to your Kiku account, on every device you sign in on.':user.storage?<>Saved privately to <a href={`https://huggingface.co/datasets/${user.handle}/${LIBRARY}`} target="_blank" rel="noopener noreferrer">{user.handle}/{LIBRARY}</a> on Hugging Face.</>:'Your songs, studio projects and scores, saved to your own Hugging Face account.'}</p></div></header>
   {!user.storage&&<div className="storage-banner"><CloudUpload size={18}/><div><strong>Turn on saving</strong><span>Kiku AI creates a private dataset in your account and keeps everything you make there.</span></div>
    <button onClick={()=>allowSaving('/library')}>Allow saving</button></div>}
   <div className="lib-tabs" role="tablist">{(['songs','projects','scores'] as Tab[]).map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'on':''} onClick={()=>setTab(t)}>

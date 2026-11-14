@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ScoreStudioNative LANGUAGES C CXX)
+project(KikuAiNative LANGUAGES C CXX)
 set(AUDIOCPP_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/audio.cpp" CACHE PATH "Pinned audio.cpp checkout")
 set(AUDIOCPP_BUILD_C_API ON CACHE BOOL "" FORCE)
 set(AUDIOCPP_DEPLOYMENT_BUILD ON CACHE BOOL "" FORCE)
@@ -17,7 +17,7 @@ add_subdirectory("${AUDIOCPP_SOURCE_DIR}" audiocpp-build)
 if(APPLE)
   set_target_properties(audiocpp PROPERTIES
     FRAMEWORK TRUE OUTPUT_NAME Audiocpp FRAMEWORK_VERSION A
-    MACOSX_FRAMEWORK_IDENTIFIER "com.reubencf.scorestudio.audiocpp"
+    MACOSX_FRAMEWORK_IDENTIFIER "com.reubencf.kikuaiondevice.audiocpp"
     MACOSX_FRAMEWORK_BUNDLE_VERSION "1"
     MACOSX_FRAMEWORK_SHORT_VERSION_STRING "1.0"
     PUBLIC_HEADER "${AUDIOCPP_SOURCE_DIR}/include/audiocpp.h"

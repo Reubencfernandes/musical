@@ -1,11 +1,17 @@
 import type {Client} from '@gradio/client';
 import type {Download} from '@/lib/types';
-import {ENGINE,YUE2,JOBS,type Engine,type Input,type Job,type Spec,asFile,explain,route} from '@/lib/jobs';
+import {JOBS,type Engine,type Input,type Job,type Spec,asFile,explain,modalApp,route} from '@/lib/jobs';
 import {encodeWav} from './audio';
 import type {Model} from './models';
 
 /** Raised when the session has lapsed, so the studio can show sign-in without losing the project. */
 export class SignedOut extends Error{}
+/**
+ * Raised when a Kiku account asks for something that still runs on the user's
+ * own Hugging Face allowance (transcription, stems, lyrics, artwork, sharing)
+ * and has no Hugging Face account connected. The message says what to do.
+ */
+export class NeedsHuggingFace extends Error{}
 
 /** How far a job has got: the engine's own fraction when it reports one, and the queue's estimate of the time left. */
 export type Progress={fraction:number|null;eta:number|null;queue:number|null;running:boolean};
@@ -24,15 +30,16 @@ export const LEAVING='leaving';
 
 let cached:{token:string;expires:number}|null=null;
 /**
- * The signed-in user's Hugging Face token. The browser calls the engines
- * itself, so each user's requests come from their own connection and count
- * against their own GPU allowance.
+ * The signed-in user's Hugging Face token. The browser calls the Hugging Face
+ * engines itself, so each user's requests come from their own connection and
+ * count against their own GPU allowance. Modal jobs do not use it.
  */
 export async function hfToken(){
  if(cached&&cached.expires-60000>Date.now())return cached.token;
  const response=await fetch('/api/auth/token',{cache:'no-store'});
  const data=await response.json().catch(()=>({}));
  if(response.status===401){cached=null;throw new SignedOut(data.error||'Sign in again to continue.');}
+ if(response.status===409&&data.connect==='hf'){cached=null;throw new NeedsHuggingFace(data.error||'Connect a Hugging Face account to use this.');}
  if(!response.ok||typeof data.token!=='string')throw new Error('Could not reach Kiku AI. Check your connection and try again.');
  cached={token:data.token,expires:Number(data.expires)||Date.now()+600000};
  return cached.token;
@@ -86,8 +93,8 @@ const backOnline=(signal:AbortSignal)=>new Promise<void>(done=>{
 });
 
 /**
- * YuE2-Turbo falls back to our private Modal GPU, through the authenticated
- * app server, when ZeroGPU cannot serve it. The job lives on the server, not in this connection: when
+ * ACE-Step 1.5 and YuE2-Turbo run on our private Modal GPUs, through the
+ * authenticated app server. The job lives on the server, not in this connection: when
  * Hugging Face's proxy drops the stream, or the browser goes offline, this
  * reattaches and carries on from the last event it saw instead of losing the
  * generation.
@@ -172,11 +179,9 @@ async function followModal<T>(response:Response|null,id:string,{signal,status,pr
 }
 
 /**
- * Run a job on its Space and follow it to the result.
- *
- * A job that never reached the queue (the upload or queue join hit a gateway
- * error) is sent again. Once it is queued it is never resent, so a user is
- * never charged GPU time twice for one click.
+ * Run a job on its engine and follow it to the result: a Modal job through the
+ * app server, anything else on its Hugging Face Space. Nothing runs on one and
+ * then the other; a job that fails says so.
  */
 export async function runJob<T>(name:Job,input:Input,{signal,status,progress,job}:Call):Promise<T>{
  const spec=JOBS[name],picked=route(spec,input);
@@ -192,30 +197,18 @@ export async function runJob<T>(name:Job,input:Input,{signal,status,progress,job
   if(seconds!==null&&seconds>limits.max+0.05)throw new Error(`The engine takes up to ${limits.max/60} minutes at once. Select a shorter part; nothing was submitted.`);
  }
  const call={signal,status,progress,job};
- if(engine!==YUE2)return runSpace<T>(engine,spec,model,built,audio,call);
- // YuE2-Turbo runs first on the Kiku-Engine ZeroGPU Space, on the user's own GPU
- // allowance. When ZeroGPU cannot serve it (allowance used up, GPU time ran out,
- // the Space down or overloaded), our private Modal GPU takes the job instead. A
- // message the engine wrote about the request itself goes to the user as it is.
- try{return await runSpace<T>(ENGINE,spec,model,built,audio,call,true);}
- catch(error){
-  if(signal.aborted||!(error instanceof Unavailable))throw error;
-  status('The free GPU could not take this, so Kiku’s own GPU is taking over…');
-  return runModal<T>(name,input,call);
- }
+ return modalApp(engine)?runModal<T>(name,input,call):runSpace<T>(engine,spec,model,built,audio,call);
 }
 
-/** ZeroGPU could not run the job; the message says why. */
-class Unavailable extends Error{}
 /**
- * ZeroGPU and gateway failures, and the engine's catch-all for a crashed GPU
- * worker (see failed() in the engine), as opposed to its messages about the request.
+ * Run a job on a Hugging Face Space with the user's own token.
+ *
+ * A job that never reached the queue (the upload or queue join hit a gateway
+ * error) is sent again. Once it is queued it is never resent, so a user is
+ * never charged GPU time twice for one click.
  */
-const UNAVAILABLE=/quota|GPU.*duration|exceeded|allowance|gpu task aborted|timed out|timeout|no gpu|unavailable|starting|\b(429|50[0234])\b|too many requests|rate.?limit|<!doctype html|<html|fetch failed|failed to fetch|network|zerogpu|cuda|out of memory|too long to process at once|details are in the space logs|returned nothing|^generation failed\.?$|^error$/i;
-
-/** Run a job on a Hugging Face Space with the user's own token. `fallback` raises Unavailable for failures another GPU could get past. */
 async function runSpace<T>(engine:Engine,spec:Spec,model:Model,built:{args:(audio:unknown)=>unknown[]},audio:Blob|null,
- {signal,status,progress}:Call,fallback=false):Promise<T>{
+ {signal,status,progress}:Call):Promise<T>{
  const endpoint=typeof spec.endpoint==='function'?spec.endpoint(model):spec.endpoint;
  const token=await hfToken();
  const {handle_file}=await import('@gradio/client');
@@ -262,15 +255,14 @@ async function runSpace<T>(engine:Engine,spec:Spec,model:Model,built:{args:(audi
   if(signal.aborted||error instanceof SignedOut)throw error;
   const message=error instanceof Error?error.message:'Generation could not finish.';
   if(/\b401\b|unauthori[sz]ed|invalid.*token/i.test(message)){cached=null;throw new SignedOut('Sign in again to continue.');}
-  if(fallback&&UNAVAILABLE.test(message.trim()))throw new Unavailable(message);
   throw new Error(explain(message).slice(0,600));
  }finally{client?.close();}
 }
 
 /**
- * Fetch a result file straight from the Space that made it. Hugging Face's
- * gateway drops some requests with a 5xx, so those are retried; the finished
- * job is not lost.
+ * Fetch a result file: straight from the Space that made it, or a Modal result
+ * through this app's /api/modal/file. Gateways drop some requests with a 5xx,
+ * so those are retried; the finished job is not lost.
  */
 export async function fetchResult(file:Download,signal:AbortSignal){
  for(let attempt=0;attempt<5;attempt++){

@@ -1,4 +1,4 @@
-"""The dedicated ZeroGPU transcription API for Score Studio."""
+"""The dedicated ZeroGPU transcription API for Kiku AI."""
 import logging
 import os
 from pathlib import Path
@@ -114,8 +114,8 @@ def transcribe(audio, start, duration, melody_only, piano, progress=gr.Progress(
         raise gr.Error("Conversion failed. Try a shorter excerpt. Details are available in the Space logs.")
 
 
-with gr.Blocks(title="Score Studio API", delete_cache=(3600, 86400)) as demo:
-    gr.Markdown("# Score Studio API\nThe ZeroGPU transcription engine for Score Studio. "
+with gr.Blocks(title="Kiku Transcription API", delete_cache=(3600, 86400)) as demo:
+    gr.Markdown("# Kiku Transcription API\nThe ZeroGPU transcription engine for Kiku AI. "
                 "Use the API below to turn audio into editable ABC, MIDI, PDF and piano audio.")
     audio = gr.Audio(type="filepath", label="Audio", sources=["upload"])
     start = gr.Number(value=0, label="Start (seconds)", minimum=0)
@@ -141,7 +141,7 @@ def oauth_metadata():
         "client_name": "Kiku AI",
         "client_uri": "https://huggingface.co/spaces/Reubencf/Score-Studio-API",
         # Every origin that signs users in must be listed here, so the rebranded
-        # app and the original Score Studio deployment are both kept valid.
+        # app and its original deployment are both kept valid.
         "redirect_uris": [
             "http://localhost/auth/callback", "http://127.0.0.1/auth/callback",
             "https://reubencf-kiku-ai.hf.space/auth/callback",

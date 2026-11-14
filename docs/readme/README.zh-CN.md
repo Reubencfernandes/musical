@@ -49,7 +49,7 @@ flowchart LR
     ext["Chrome 扩展"]
   end
   server["Kiku-AI Space<br>Next.js 服务器"]
-  modal["私有 Modal GPU<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["私有 Modal GPU<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · 歌词 · ACE-Step 1"]
   hub["Hugging Face Hub<br>你的 kiku-ai-library 数据集"]
   web --> server
@@ -214,7 +214,7 @@ ZeroGPU 只支持 Gradio SDK，所以推理放在 Gradio Space 中，界面是�
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2、YuE2、ACE-Step、Demucs 和 OAuth 客户端 |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5（turbo、base 和 1.7B 规划器）和 Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | Next.js 界面和服务器 |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | 最初的转录 API，仍是扩展的默认选项 |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | 最初的转录 API，仍是扩展的默认选项 |
 
 源码：`outputs/kiku-engine-space`、`outputs/kiku-acestep15-space` 和 `outputs/kiku-ai`。用
 `work/deploy_kiku_spaces.py` 和 `work/deploy_kiku_app.py` 部署（两者都读取 `HF_TOKEN`）。每次部署
@@ -228,7 +228,7 @@ YuE2 在它自己的私有 Modal L40S worker（`kiku-yue2`）上运行，使用�
 Generate 在 Simple 和 Custom 模式下都可以选择 YuE2 或 ACE-Step 1.5。SheetSage2、ACE-Step 1 以及单独的
 分轨和歌词任务仍使用 Hugging Face。
 
-`outputs/score-studio-api`、`outputs/kiku-yue2-space` 和 `outputs/kiku-acestep-space` 是已被取代的
+`outputs/kiku-transcription-api`、`outputs/kiku-yue2-space` 和 `outputs/kiku-acestep-space` 是已被取代的
 单模型 Space，保留到合并后的引擎真正经过实际使用为止。`outputs/sheetsage2-space` 是最初的 Gradio
 实现。`work` 存放部署和验证脚本。在一个账户上托管两个以上的 ZeroGPU Space 需要 PRO。
 
@@ -291,4 +291,4 @@ GitHub Actions：
 `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md`，字体声明见 `outputs/kiku-ai/public/fonts/README.md`，
 随附的 abcjs 声明与其副本一同分发。
 
-Kiku AI 以前叫 Score Studio；记谱仍是它的模式之一。本仓库名为 `musical`。原始项目文件夹：`E:\ScoreStudio`。
+本仓库名为 `musical`。

@@ -1,4 +1,4 @@
-/* The Kiku AI / Score Studio look: near-black surfaces, one orange accent,
+/* The Kiku AI look: near-black surfaces, one orange accent,
    Supreme for text and Bespoke Stencil for headings, pill buttons. */
 @font-face { font-family: Supreme; src: url('fonts/supreme-regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Bespoke Stencil'; src: url('fonts/bespoke-stencil-bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
@@ -106,7 +106,7 @@ select { padding-right: 8px; }
 .check input { accent-color: var(--accent); margin: 0; }
 input[type=range] { accent-color: var(--accent); }
 
-/* Mode chips (Score Studio's mode switch) */
+/* Mode chips (Kiku AI's mode switch) */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip {
   display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px;

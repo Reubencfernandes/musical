@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:score_studio/inference/inference_service.dart';
-import 'package:score_studio/inference/wav.dart';
+import 'package:kiku_ai_ondevice/inference/inference_service.dart';
+import 'package:kiku_ai_ondevice/inference/wav.dart';
 
 void main() {
   test('PCM decoding preserves channels, sample rate and signed samples', () {
@@ -20,7 +20,7 @@ void main() {
     expect(() => WavAudio.decode(Uint8List(44)), throwsFormatException);
   });
   test('Failed native load releases worker and allows another job', () async {
-    final temp = await Directory.systemTemp.createTemp('score-studio-test-');
+    final temp = await Directory.systemTemp.createTemp('kiku-ai-test-');
     final engine = InferenceService(), events = <Map<String, dynamic>>[];
     final sub = engine.events.stream.listen(events.add);
     try {
@@ -42,7 +42,7 @@ void main() {
     }
   });
   test('Output directory failure does not leave the worker busy', () async {
-    final temp = await Directory.systemTemp.createTemp('score-studio-test-');
+    final temp = await Directory.systemTemp.createTemp('kiku-ai-test-');
     final file = File('${temp.path}/file');
     await file.writeAsString('file');
     final engine = InferenceService();

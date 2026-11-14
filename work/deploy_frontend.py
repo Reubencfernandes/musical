@@ -29,6 +29,6 @@ allowed=['app/**','components/**','lib/**','public/**','scripts/**','types/**',
 commit=api.upload_folder(repo_id=repo,repo_type='space',folder_path='outputs/kiku-ai',
     allow_patterns=allowed,ignore_patterns=['**/__pycache__/**','**/*.pyc','.env*'],
     delete_patterns=['public/soundfonts/**'],
-    commit_message=sys.argv[1] if len(sys.argv)>1 else 'Deploy Score Studio')
+    commit_message=sys.argv[1] if len(sys.argv)>1 else 'Deploy Kiku AI')
 print('Published',repo,'commit',commit.oid,flush=True)
 print('Runtime:',api.get_space_runtime(repo).stage,flush=True)

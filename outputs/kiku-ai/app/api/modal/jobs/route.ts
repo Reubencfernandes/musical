@@ -1,6 +1,6 @@
 import {Client,handle_file} from '@gradio/client';
 import {authorize} from '@/lib/auth';
-import {YUE2,JOBS,route} from '@/lib/jobs';
+import {JOBS,modalApp,route} from '@/lib/jobs';
 import {modalEngine,modalFile} from '@/lib/modal-engine';
 import {follow,jobOf,startJob} from '@/lib/modal-jobs';
 export const runtime='nodejs';
@@ -8,7 +8,11 @@ export const maxDuration=1200;
 /** A failure the engine explained itself; its message is meant for the user. */
 class EngineError extends Error{}
 
-/** Keep private Modal credentials on the server while streaming queue and GPU progress. The job outlives the connection; see modal-jobs. */
+/**
+ * Run an ACE-Step 1.5 or YuE2-Turbo job on its private Modal app, chosen by the
+ * job's model. Modal credentials stay on the server while queue and GPU progress
+ * are streamed. The job outlives the connection; see modal-jobs.
+ */
 export async function POST(req:Request){
  const auth=await authorize(req);if(auth.error)return auth.error;
  const name=new URL(req.url).searchParams.get('job')||'';
@@ -29,7 +33,8 @@ export async function POST(req:Request){
  }catch{return Response.json({error:oversized?'Select less audio. Uploads are limited to 100 MB.':'That request could not be read.'},{status:oversized?413:400});}
  const picked=route(spec,input);
  if('error' in picked)return Response.json(picked,{status:400});
- if(picked.engine!==YUE2)return Response.json({error:'This action does not use a Modal engine.'},{status:400});
+ const app=modalApp(picked.engine);
+ if(!app)return Response.json({error:'This action does not use a Modal engine.'},{status:400});
  const built=spec.build(input,picked.model);
  if('error' in built)return Response.json(built,{status:400});
  const file=input.get('audio'),audio=file instanceof Blob&&file.size?file:null;
@@ -44,7 +49,7 @@ export async function POST(req:Request){
   }
  }
  let config:ReturnType<typeof modalEngine>;
- try{config=modalEngine('yue2');}catch{return Response.json({error:'The Modal GPU connection is not configured.'},{status:503});}
+ try{config=modalEngine(app);}catch{return Response.json({error:'The Modal GPU connection is not configured.'},{status:503});}
  const id=startJob(auth.session.user.id,async(send,cancelled)=>{
   const signal=AbortSignal.any([cancelled,AbortSignal.timeout(1200000)]);
   let client:Client|undefined,job:ReturnType<Client['submit']>|undefined;
@@ -61,7 +66,11 @@ export async function POST(req:Request){
     signal.throwIfAborted();
     if(event.type==='status'){
      // The engine's own message (a gr.Error) says what to change, such as a section with no clear beat.
-     if(event.stage==='error')throw new EngineError(typeof event.message==='string'?event.message.trim().slice(0,400):'');
+     // Its catch-all for a crash points at "the Space logs", which mean nothing on Modal, so that one gets this route's own wording.
+     if(event.stage==='error'){
+      const said=typeof event.message==='string'?event.message.trim().slice(0,400):'';
+      throw new EngineError(/space logs/i.test(said)?'':said);
+     }
      const step=event.progress_data?.find(p=>p.desc||p.progress!==null||p.length);
      const fraction=step?.progress??(step?.index!=null&&step.length?(step.index+1)/step.length:null);
      const running=(event as {original_msg?:string}).original_msg==='process_starts'||!!step||event.stage==='generating';

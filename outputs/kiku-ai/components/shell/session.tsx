@@ -6,11 +6,17 @@ import {refreshAccount} from '@/lib/library';
 import {SIGN_IN_STARTED} from '@/lib/sign-in';
 
 /**
- * `storage` says whether the user let Kiku AI save to their Hugging Face account.
- * `avatar` and `fullname` come from their Hugging Face profile; sessions from before
- * they were kept have neither, and the avatar is then looked up by handle.
+ * `provider` is how the user signed in: `supabase` is a Kiku account (Google,
+ * Apple or an emailed link), `hf` a Hugging Face account. `storage` says
+ * whether the library can be saved to: always for a Kiku account, and for a
+ * Hugging Face one once the user let Kiku AI save to it. `hf` is the handle of
+ * a Hugging Face account connected to a Kiku account. `avatar` and `fullname`
+ * come from the profile; Hugging Face sessions from before they were kept have
+ * neither, and the avatar is then looked up by handle.
  */
-export type User={id:string;name:string;handle:string;storage:boolean;avatar?:string;fullname?:string};
+export type User={id:string;name:string;handle:string;storage:boolean;avatar?:string;fullname?:string;provider:'hf'|'supabase';hf?:string};
+/** The ways to sign in that this deployment offers. Hugging Face always works; the others need Kiku accounts set up. */
+export type Providers={hf:boolean;google:boolean;apple:boolean;email:boolean};
 
 /**
  * The signed-in user. Signing in from an embedded page happens in a popup that
@@ -20,16 +26,17 @@ export type User={id:string;name:string;handle:string;storage:boolean;avatar?:st
  * BroadcastChannel apart from the popup's, and Hugging Face's sign-in pages cut
  * window.opener), so while a popup is open the page asks the server instead.
  */
-type SessionState={user:User|null;ready:boolean;signOut:()=>Promise<boolean>;refresh:()=>void};
+type SessionState={user:User|null;providers:Providers;ready:boolean;signOut:()=>Promise<boolean>;refresh:()=>void};
 const SessionContext=createContext<SessionState|null>(null);
 
 /** The server supplies only the public profile; OAuth tokens remain in the HttpOnly session. */
-export function SessionProvider({initialUser,children}:{initialUser:User|null;children:ReactNode}){
- const [user,setUser]=useState(initialUser),request=useRef(0),router=useRouter();
+export function SessionProvider({initialUser,initialProviders,children}:{initialUser:User|null;initialProviders:Providers;children:ReactNode}){
+ const [user,setUser]=useState(initialUser),[providers,setProviders]=useState(initialProviders),request=useRef(0),router=useRouter();
  useEffect(()=>{setUser(initialUser);},[initialUser]);
+ useEffect(()=>{setProviders(initialProviders);},[initialProviders]);
  const check=useCallback(async()=>{
   const id=++request.current;
-  try{const response=await fetch('/api/auth',{cache:'no-store'});if(!response.ok)return null;const data=await response.json();if(id===request.current)setUser(data.user??null);return (data.user??null) as User|null;}catch{return null;}
+  try{const response=await fetch('/api/auth',{cache:'no-store'});if(!response.ok)return null;const data=await response.json();if(id===request.current){setUser(data.user??null);if(data.providers)setProviders(data.providers);}return (data.user??null) as User|null;}catch{return null;}
  },[]);
  const refresh=useCallback(()=>{forgetToken();refreshAccount();void check();router.refresh();},[check,router]);
  useEffect(()=>{
@@ -54,7 +61,7 @@ export function SessionProvider({initialUser,children}:{initialUser:User|null;ch
   if(!response.ok&&response.status!==401)return false;
   request.current++;forgetToken();refreshAccount();setUser(null);router.refresh();return true;
  },[router]);
- return <SessionContext.Provider value={{user,ready:true,signOut,refresh}}>{children}</SessionContext.Provider>;
+ return <SessionContext.Provider value={{user,providers,ready:true,signOut,refresh}}>{children}</SessionContext.Provider>;
 }
 
 export function useSession(){

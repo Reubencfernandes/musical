@@ -1,6 +1,6 @@
 'use client';
 import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
-import {type Progress,LEAVING,SignedOut,fetchResult,resumeJob,runJob} from '@/lib/studio/engine';
+import {type Progress,LEAVING,NeedsHuggingFace,SignedOut,fetchResult,resumeJob,runJob} from '@/lib/studio/engine';
 import {type Song,NeedsStorage,deleteSong,listSongs,markSongPublic,newId,renameSong,saveSong,saveSongCover,songAudio,songCover} from '@/lib/library';
 import {type Creator,publishSong,unpublishSong,updateShared} from '@/lib/shared';
 import {all,put,remove as forget} from '@/lib/local';
@@ -15,7 +15,7 @@ import type {User} from '@/components/shell/session';
 export type Item=Song&{local?:Blob;localCover?:Blob;saved:boolean};
 /** A song being made: drives a progress row like the studio's job lanes. */
 export type Making={id:string;title:string;status:string;began:number;running:number|null;progress:number|null;etaAt:number|null;queue:number|null;error?:string};
-/** `controls` is YuE2's temperature and guidance, when the user changed them. */
+/** `controls` is YuE2-Turbo's temperature and guidance, for the songs it sings. */
 export type Request={controls?:Controls}&(
  |{mode:'simple';idea:string;instrumental:boolean;model?:Model}
  |{mode:'custom';caption:string;lyrics:string;instrumental:boolean;model:Model;duration:number|null;meta?:Meta}
@@ -25,13 +25,13 @@ export type Request={controls?:Controls}&(
   * singing) the melody makes an instrumental.
   */
  |{mode:'cover';title:string;audio:Blob;style:string;lyrics:string;instrumental:boolean;harmony?:'keep'|'free'});
-/** The caption and lyrics a song is sung from: written by the engine's writer in simple mode, or the user's own. */
+/** The caption and lyrics a song is sung from: written by ACE-Step 1.5's planner in simple mode, or the user's own. */
 type Idea={caption:string;lyrics:string;meta?:Meta;model:Model;duration:number|null};
 /**
  * What this browser keeps (lib/local) so a refresh loses nothing: a song being
  * made, at its step and with its Modal job's server ID once it has one, and a
- * finished song until it is in the library. A step without a server ID (ACE-Step
- * 1 runs in the page, so a refresh ends it) is simply run again.
+ * finished song until it is in the library. Every step is a Modal job; one that
+ * had no server ID yet (it had not started) is simply run again.
  */
 type Kept=
  |{id:string;kind:'making';title:string;request:Request;began:number;step:'idea'|'song';server?:string;idea?:Idea}
@@ -43,17 +43,37 @@ export function titleFrom(text:string){
  const words=text.split(/[,.;:\n]/)[0].trim().split(/\s+/).filter(Boolean).slice(0,6).join(' ');
  return titleCase(words||'Untitled song').slice(0,60);
 }
+/**
+ * Lyrics from ACE-Step 1.5's planner, as YuE2 takes them. The planner numbers and
+ * capitalises its section tags ([Verse 1], [Instrumental]); YuE2's are lower-case
+ * and unnumbered, alone on their lines with a blank line between sections. The
+ * same rule as tidy_lyrics in the engine's writer.py.
+ */
+export function yue2Lyrics(text:string){
+ const names:Record<string,string>={instrumental:'inst',prechorus:'pre-chorus',hook:'chorus'},out:string[]=[];
+ for(const raw of text.replace(/\r/g,'').split('\n')){
+  const line=raw.trim(),tag=/^\[\s*([A-Za-z -]+?)\s*\d*\s*\]$/.exec(line);
+  if(tag){
+   const name=tag[1].toLowerCase().replace(/ /g,'-');
+   if(out.length&&out.at(-1)!=='')out.push('');
+   out.push(`[${names[name]??name}]`);
+  }else if(line)out.push(line);
+  else if(out.length&&out.at(-1)!=='')out.push('');
+ }
+ return out.join('\n').trim();
+}
 async function decode(data:ArrayBuffer){return new OfflineAudioContext(2,1,48000).decodeAudioData(data);}
 const keepLocally=(record:Kept)=>put('songs',record).catch(()=>{});
 
 /** Who a shared song is by, from the signed-in user's Hugging Face profile. */
-export const creatorOf=(user:User):Creator=>({handle:user.handle,name:user.fullname,avatar:user.avatar});
+/** Who a shared song is by. Sharing lives in a Hugging Face account, so a Kiku account shares as the one connected to it. */
+export const creatorOf=(user:User):Creator=>({handle:user.provider==='supabase'?user.hf||user.handle:user.handle,name:user.fullname,avatar:user.provider==='supabase'?undefined:user.avatar});
 
 /**
  * The user's songs: what is in their library plus what this page made, and the
- * songs being made. Simple mode lets ACE-Step's language model write the caption
- * and lyrics first (its "sample" step); custom mode sends the user's own; cover
- * mode has YuE2 perform an uploaded song's tune.
+ * songs being made. Simple mode lets ACE-Step 1.5's planner write the caption
+ * and lyrics first (its "sample" step), then the chosen model sings them; custom
+ * mode sends the user's own; cover mode has YuE2 perform an uploaded song's tune.
  */
 function useSongStore(user:User){
  const storage=user.storage,creator=useRef(creatorOf(user));creator.current=creatorOf(user);
@@ -138,7 +158,8 @@ function useSongStore(user:User){
      status('Writing the lyrics and style…');
      const sample=record.server?await resumeJob<{caption:string;lyrics:string;meta:Meta}>(record.server,call)
       :await runJob<{caption:string;lyrics:string;meta:Meta}>('sample',{query:request.idea,instrumental:String(request.instrumental)},call);
-     idea={caption:sample.caption,lyrics:request.instrumental?'':sample.lyrics,meta:sample.meta,model:request.model??'yue2',duration:sample.meta.duration??null};
+     const model=request.model??'yue2';
+     idea={caption:sample.caption,lyrics:request.instrumental?'':model==='yue2'?yue2Lyrics(sample.lyrics):sample.lyrics,meta:sample.meta,model,duration:sample.meta.duration??null};
      remember({step:'song',server:undefined,idea});resumable.current.delete(id);
      // The sung part starts its own clock: writing the idea is a separate GPU call.
      setMaking(list=>list.map(m=>m.id===id?{...m,running:null,progress:null,etaAt:null}:m));
@@ -221,7 +242,8 @@ function useSongStore(user:User){
    setSongs(list=>list.map(s=>s.id===item.id?{...s,cover:cover.metadata,localCover:cover.blob}:s));
    const withCover={...item,cover:cover.metadata,localCover:cover.blob};
    if(item.saved)await saveSongCover(withCover,cover.blob);else if(storageAllowed.current)await keep(withCover);else await keepLocally({id:item.id,kind:'unsaved',item:withCover});
-  }catch(e){if(!controller.signal.aborted)setError(e instanceof NeedsStorage?'The cover is shown here, but saving it needs permission.':'The cover art could not be made: '+(e as Error).message);}
+  }catch(e){if(!controller.signal.aborted)setError(e instanceof NeedsStorage?'The cover is shown here, but saving it needs permission.'
+   :e instanceof NeedsHuggingFace?'Cover art is still painted on Hugging Face. Connect a Hugging Face account to add it.':'The cover art could not be made: '+(e as Error).message);}
   finally{paintControllers.current.delete(item.id);setCoverPending(item.id,false);setPainting(set=>{const next=new Set(set);next.delete(item.id);return next;});}
  },[keep]);
  const cancel=useCallback((id:string)=>{controllers.current.get(id)?.abort();forgetCover(id);setMaking(list=>list.filter(m=>m.id!==id));void forget('songs',id).catch(()=>{});},[]);
@@ -259,6 +281,7 @@ function useSongStore(user:User){
    setSongs(list=>list.map(s=>s.id===item.id?{...s,public:on||undefined}:s));
    await markSongPublic(item,on);
   }catch(e){setError(e instanceof NeedsStorage?'Sharing needs permission to save to your Hugging Face account.'
+   :e instanceof NeedsHuggingFace?'Sharing on Explore still goes through Hugging Face. Connect a Hugging Face account to share.'
    :(on?'The song could not be shared: ':'The song could not be made private: ')+(e as Error).message);}
   finally{setSharing(set=>{const next=new Set(set);next.delete(item.id);return next;});}
  },[sharing]);

@@ -1,5 +1,5 @@
-name: score_studio
-description: "Score Studio: local music generation and audio transcription."
+name: kiku_ai_ondevice
+description: "Kiku AI On-Device: local music generation and audio transcription."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

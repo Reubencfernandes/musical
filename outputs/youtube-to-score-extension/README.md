@@ -2,7 +2,7 @@
 
 Record a stretch of a YouTube video, or whatever plays in any other tab, as an MP3, then turn it
 into sheet music or letter notes with
-SheetSage2 through the [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) Space.
+SheetSage2 through the [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) Space.
 
 ## Install
 

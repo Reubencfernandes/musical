@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   const studio=await context.newPage();await studio.goto('http://127.0.0.1:3002',{waitUntil:'networkidle'});
   const link=studio.getByRole('link',{name:'Transcribe sheet music',exact:true});await link.waitFor();
   assert.equal(await link.evaluate(a=>a.previousElementSibling.textContent),'Export');
-  await studio.screenshot({path:'E:/ScoreStudio/work/transcribe-link-desktop.png'});
+  await studio.screenshot({path:__dirname+'/transcribe-link-desktop.png'});
   for(const width of [1440,1351,1350,1250,1100,1000,820,761,760,640,639,390,320]){
    await studio.setViewportSize({width,height:900});
    const controls=await studio.locator('.studio-bar').evaluate(bar=>[...bar.querySelectorAll('.studio-logo,.project-menu>summary,.history-buttons,.studio-transport>.transport,.lcd,.studio-header-actions>.header-pill')].filter(el=>getComputedStyle(el).display!=='none').map(el=>{const r=el.getBoundingClientRect();return {label:el.textContent||el.className,x:r.x,right:r.right,y:r.y,bottom:r.bottom};}));
@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
    }
    console.log('PASS: header controls visible without overlap at '+width+'px');
   }
-  await studio.screenshot({path:'E:/ScoreStudio/work/transcribe-link-mobile.png'});
+  await studio.screenshot({path:__dirname+'/transcribe-link-mobile.png'});
   const opened=context.waitForEvent('page');await link.click();const score=await opened;await score.waitForLoadState('networkidle');
   assert.equal(new URL(score.url()).pathname,'/score');
   await score.getByRole('heading',{name:'Turn audio into sheet music.'}).waitFor();

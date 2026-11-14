@@ -1,5 +1,5 @@
 'use client';
-import {Compass,House,AudioLines,SlidersHorizontal,FileMusic,Library,LogIn,LogOut} from 'lucide-react';
+import {Compass,House,AudioLines,SlidersHorizontal,FileMusic,Library,Link2,LogIn,LogOut} from 'lucide-react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import Logo from '@/components/Logo';
@@ -36,8 +36,14 @@ export default function AppShell({children}:{children:React.ReactNode}){
     // Entering the editors starts a document so their recording/job unload guards also cover Back.
     return <li key={item.id}>{item.id==='studio'||item.id==='score'?<a href={item.href}>{content}</a>
      :<Link href={item.href} aria-current={pathname===item.href?'page':undefined}>{content}</Link>}</li>;})}</ul>
-   {user?<div className="hub-account"><Avatar handle={user.handle} src={user.avatar}/><span className="hub-handle" title={user.fullname||user.handle}>{user.handle}</span>
-    <button onClick={()=>void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={15}/></button></div>:<GuestAccount/>}
+   {user?<div className="hub-account-area">
+    {/* What still runs on the user's own Hugging Face allowance needs one connected to a Kiku account. */}
+    {user.provider==='supabase'&&!user.hf&&<button className="hub-connect" onClick={()=>startSignIn(undefined,'hf')}
+     title="Sheet music, stems, lyrics, cover art and sharing still run on a Hugging Face account. Connect yours to use them."><Link2 size={15}/><span>Connect Hugging Face</span></button>}
+    <div className="hub-account"><Avatar handle={user.handle} src={user.avatar} lookup={user.provider!=='supabase'}/>
+     <span className="hub-handle" title={user.hf?`${user.fullname||user.handle} · Hugging Face: ${user.hf}`:user.fullname||user.handle}>{user.handle}</span>
+     <button onClick={()=>void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={15}/></button></div>
+   </div>:<GuestAccount/>}
   </nav>
   <main className="hub-main">{children}</main>
  </div></PlayerProvider></SongsProvider>;

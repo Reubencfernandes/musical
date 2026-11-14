@@ -29,7 +29,7 @@ and, in `full` mode, the harmony.
 
 `/cover` takes a melody ABC score plus lyrics and re-arranges them in a new style using
 melody-only planning. Produce the ABC with
-[Score Studio API](https://huggingface.co/spaces/Reubencf/Score-Studio-API), which transcribes a
+[Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API), which transcribes a
 recording to melody and chords.
 
 Both endpoints return the FLAC song and an artifacts ZIP containing the planned ABC score,

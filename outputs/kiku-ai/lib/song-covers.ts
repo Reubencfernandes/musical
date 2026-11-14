@@ -29,9 +29,10 @@ async function webp(image:Blob){
 }
 export type CoverSong={title:string;caption:string;lyrics?:string;idea?:string;meta?:Meta};
 /**
- * ENGINE already receives these lyrics for /song and /enhance, and ideas for /sample.
- * Reuse its existing writer; only its visual description goes to ART. Raw lyrics
- * and ideas never go to the image service, including when the writer is unavailable.
+ * The Hugging Face engine's writer reads the song for a scene (the `artwork` job),
+ * unless the song already carries one (songs whose idea that writer wrote). Only
+ * that visual description goes to ART: raw lyrics and ideas never go to the image
+ * service, including when the writer is unavailable.
  */
 export async function generateCover(song:CoverSong,signal:AbortSignal,status:(text:string)=>void=()=>{}){
  let brief=song.meta?.artwork?.trim().slice(0,600);

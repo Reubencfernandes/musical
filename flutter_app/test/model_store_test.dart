@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:score_studio/inference/model_store.dart';
+import 'package:kiku_ai_ondevice/inference/model_store.dart';
 
 void main() {
   test('Directory failure releases the download lock for retry', () async {

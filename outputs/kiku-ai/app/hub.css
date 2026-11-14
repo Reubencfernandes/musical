@@ -81,11 +81,30 @@
  box-shadow: inset 3px 0 var(--accent);
 }
 
+.hub-account-area {
+ @apply mt-auto shrink-0 flex flex-col gap-2;
+}
+
 .hub-account {
  @apply mt-auto shrink-0 flex items-center gap-[9px];
  padding: 8px 10px;
  @apply rounded-[10px];
  background: var(--hub-panel);
+}
+
+.hub-connect {
+ @apply flex items-center gap-[9px] min-h-[36px] rounded-[10px] text-[12px] text-hub-muted text-left;
+ padding: 6px 10px;
+ border: 1px dashed var(--hub-line);
+}
+
+.hub-connect:hover {
+ @apply text-hub-ink;
+ border-color: var(--hub-muted);
+}
+
+.hub-connect svg {
+ @apply flex-none;
 }
 
 .hub-avatar {
@@ -1558,6 +1577,8 @@ a.song-title {
  }
  .hub {
   grid-template-columns: 1fr;
+  /* The bar keeps its own height; without this a short page stretches it to share the spare room. */
+  grid-template-rows: auto 1fr;
   --nav: 0px;
  }
  .hub-nav {
@@ -1586,9 +1607,23 @@ a.song-title {
  .hub-nav li a[aria-current=page] {
   box-shadow: inset 0 -2px var(--accent);
  }
+ .hub-account-area {
+  margin: 0 0 0 auto;
+  @apply flex-row items-center gap-1;
+ }
+ /* With the connect button in the bar, the six links sit a little closer so it all fits a phone. */
+ .hub-nav:has(.hub-connect) li a {
+  padding: 8px 7px;
+ }
  .hub-account {
   margin: 0 0 0 auto;
   @apply p-1;
+ }
+ .hub-connect span {
+  @apply hidden;
+ }
+ .hub-connect {
+  @apply min-h-[36px] p-[6px];
  }
  .hub-handle {
   @apply hidden;

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:score_studio/main.dart';
+import 'package:kiku_ai_ondevice/main.dart';
 
 void main() {
   testWidgets('Home follows the device theme and fits a small screen', (
@@ -12,8 +12,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await tester.pumpWidget(const ScoreStudioApp());
-    expect(find.text('Score Studio'), findsOneWidget);
+    await tester.pumpWidget(const KikuAiApp());
+    expect(find.text('Kiku AI'), findsOneWidget);
     expect(find.text('Create music'), findsOneWidget);
     expect(find.text('Transcribe'), findsOneWidget);
     expect(

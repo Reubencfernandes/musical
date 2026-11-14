@@ -51,7 +51,7 @@ flowchart LR
     ext["Chrome एक्सटेंशन"]
   end
   server["Kiku-AI Space<br>Next.js सर्वर"]
-  modal["प्राइवेट Modal GPU<br>ACE-Step 1.5 · YuE2 · DreamLite"]
+  modal["प्राइवेट Modal GPU<br>ACE-Step 1.5 · YuE2-Turbo"]
   engine["Kiku-Engine Space<br>Gradio + ZeroGPU<br>SheetSage2 · Demucs · बोल · ACE-Step 1"]
   hub["Hugging Face Hub<br>आपका kiku-ai-library डेटासेट"]
   web --> server
@@ -236,7 +236,7 @@ CPU Docker Space है। ACE-Step 1.5 को Python 3.11 और Gradio 6 च�
 | [Kiku-Engine](https://huggingface.co/spaces/Reubencf/Kiku-Engine) | Gradio + ZeroGPU | SheetSage2, YuE2, ACE-Step, Demucs और OAuth क्लाइंट |
 | [Kiku-ACE-Step-15](https://huggingface.co/spaces/Reubencf/Kiku-ACE-Step-15) | Gradio 6 + ZeroGPU | ACE-Step 1.5 (turbo, base और 1.7B प्लानर) और Demucs |
 | [Kiku-AI](https://huggingface.co/spaces/Reubencf/Kiku-AI) | Docker (CPU) | Next.js इंटरफ़ेस और सर्वर |
-| [Score-Studio-API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | मूल ट्रांसक्रिप्शन API, जो अब भी एक्सटेंशन का डिफ़ॉल्ट है |
+| [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) | Gradio + ZeroGPU | मूल ट्रांसक्रिप्शन API, जो अब भी एक्सटेंशन का डिफ़ॉल्ट है |
 
 सोर्स: `outputs/kiku-engine-space`, `outputs/kiku-acestep15-space` और `outputs/kiku-ai`।
 `work/deploy_kiku_spaces.py` और `work/deploy_kiku_app.py` से डिप्लॉय करें (दोनों `HF_TOKEN` पढ़ते हैं)।
@@ -251,7 +251,7 @@ ACE-Step 1.5 का Modal बैकएंड सक्रिय `konkanillm` व
 Custom, दोनों मोड में YuE2 या ACE-Step 1.5 चुना जा सकता है। SheetSage2, ACE-Step 1 और अलग से चलने वाले
 स्टेम/बोल जॉब अब भी Hugging Face इस्तेमाल करते हैं।
 
-`outputs/score-studio-api`, `outputs/kiku-yue2-space` और `outputs/kiku-acestep-space` पुराने, एक-मॉडल
+`outputs/kiku-transcription-api`, `outputs/kiku-yue2-space` और `outputs/kiku-acestep-space` पुराने, एक-मॉडल
 वाले Spaces हैं, जिन्हें तब तक रखा गया है जब तक मिला हुआ इंजन ठीक से चल न ले। `outputs/sheetsage2-space`
 मूल Gradio इम्प्लीमेंटेशन है। `work` में डिप्लॉयमेंट और जाँच की स्क्रिप्ट हैं। एक अकाउंट पर दो से ज़्यादा
 ZeroGPU Spaces होस्ट करने के लिए PRO चाहिए।
@@ -320,5 +320,4 @@ YuE2, SheetSage2 और DreamLite-base CC BY-NC 4.0 (गैर-व्याव�
 MIT है। साउंडफ़ॉन्ट का श्रेय `outputs/kiku-ai/public/soundfonts/ATTRIBUTION.md` में है, फ़ॉन्ट की सूचनाएँ
 `outputs/kiku-ai/public/fonts/README.md` में हैं, और साथ आए abcjs की सूचनाएँ उसकी कॉपियों के साथ रहती हैं।
 
-Kiku AI का नाम पहले Score Studio था; नोटेशन अब भी इसके मोड में से एक है। इस रिपॉज़िटरी का नाम `musical`
-है। मूल प्रोजेक्ट फ़ोल्डर: `E:\ScoreStudio`।
+इस रिपॉज़िटरी का नाम `musical` है।

@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 import 'package:ffi/ffi.dart';
-import 'package:score_studio/inference/native_api.dart';
+import 'package:kiku_ai_ondevice/inference/native_api.dart';
 
 // Runs against a real compiled library without downloading model weights.
 void main(List<String> args) {
@@ -19,7 +19,7 @@ void main(List<String> args) {
         config.ref.family = 'yue2'.toNativeUtf8(allocator: arena);
         final status = api.modelLoad(
           registry.value,
-          '${Directory.systemTemp.path}/score-studio-missing-${DateTime.now().microsecondsSinceEpoch}'
+          '${Directory.systemTemp.path}/kiku-ai-missing-${DateTime.now().microsecondsSinceEpoch}'
               .toNativeUtf8(allocator: arena),
           config,
           nullptr,
