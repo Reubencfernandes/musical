@@ -7,6 +7,8 @@ const OPTIONS = {
   pageMarginTop: 120, pageMarginBottom: 150, pageMarginLeft: 140, pageMarginRight: 140,
   header: 'encoded', footer: 'encoded',
   breaks: 'auto', breaksNoWidow: true,
+  // The letter names under the melody keep a clear gap, so quick runs (D♯ C♯ E) never run together.
+  lyricWordSpace: 2.6,
   svgViewBox: true, adjustPageHeight: false,
 };
 
@@ -97,6 +99,14 @@ function titleBlock({title, composer, credit}) {
 }
 
 /**
+ * The letter names under the notes with real sharps and flats. They are laid
+ * out as F# and Bb, which Verovio can measure, and drawn as F♯ and B♭.
+ */
+const signs = (svg) => svg.replace(/(<g\b[^>]*\bclass="syl"[^>]*>)([\s\S]*?<\/g>)/g, (all, open, body) => open
+  + body.replace(/>([^<]+)</g, (text, words) => `>${words.replace(/([A-G])(#{1,2}|b{1,2})/g,
+    (name, letter, sign) => letter + (sign[0] === '#' ? '♯' : '♭').repeat(sign.length))}<`));
+
+/**
  * SVG for each A4 page. Verovio reads the MusicXML, then the page header is
  * replaced in its MEI, since it lays out MusicXML credits in one plain row.
  */
@@ -110,7 +120,7 @@ export async function engrave(musicxml, header) {
   // The provenance also rides inside each page's SVG, for anyone (or anything) reading the file.
   const label = `<title>${esc(header.title)} · AI transcription</title><desc>${esc(AI_META)}</desc>`
     + `<metadata><ai-provenance xmlns="urn:youtube-to-score" generator="SheetSage2" model="m-a-p/SheetSage2" ai-generated="true"/></metadata>`;
-  return Array.from({length: tk.getPageCount()}, (_, i) => tk.renderToSVG(i + 1)
+  return Array.from({length: tk.getPageCount()}, (_, i) => signs(tk.renderToSVG(i + 1))
     .replace(/<svg\b([^>]*)>/, `<svg$1 data-ai-generated="SheetSage2">${label}`));
 }
 
@@ -165,14 +175,8 @@ export class Highlighter {
       this.unmark?.();
       this.mark = null;
       this.unmark = null;
-      const bar = index >= 0 ? this.measures[index] : null;
-      if (bar && !(bar instanceof SVGElement)) {
-        // An HTML bar (the letter notes) lights itself up.
-        bar.classList.add('now');
-        this.mark = bar;
-        this.unmark = () => bar.classList.remove('now');
-      } else if (bar) {
-        const g = bar;
+      const g = index >= 0 ? this.measures[index] : null;
+      if (g) {
         const box = g.getBBox();
         const pad = 60;
         this.mark = document.createElementNS('http://www.w3.org/2000/svg', 'rect');

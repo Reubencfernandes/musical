@@ -1,7 +1,7 @@
 # YouTube to Score (Chrome extension)
 
 Record a stretch of a YouTube video, or whatever plays in any other tab, as an MP3, then turn it
-into sheet music or letter notes with
+into sheet music, with each note's letter name under it, through
 SheetSage2 through the [Kiku Transcription API](https://huggingface.co/spaces/Reubencf/Score-Studio-API) Space.
 
 ## Install
@@ -70,20 +70,24 @@ The capture page engraves SheetSage2's result as A4 sheet music with
 [Verovio](https://www.verovio.org), with the song's title and artist in the header and
 "Transcribed by SheetSage" under them.
 
-- **Piano** (default): the melody in the right hand over a left hand written from SheetSage2's
-  chords: bass then chords on the beats (a waltz in 3/4), or held chords. The melody moves by
-  octaves into the right hand's range. The left hand is an arrangement, not notes heard in the
-  recording.
+- **Piano** (default): the melody in the right hand over SheetSage2's chords in the left hand,
+  voiced and timed as SheetSage2's own `chords.mid` plays them: the bass in octave 2, the chord
+  above it from octave 3, held from each chord change and struck again at every bar line. No
+  rhythm is added. Bars where SheetSage2 heard no notes and wrote no new chord rest. The melody
+  moves by octaves into the right hand's range.
 - **Lead sheet**: only what SheetSage2 heard: the melody on one staff with chord symbols, in a
   treble, treble-8 or bass clef to suit its range.
 - Rhythms are split by the beat and beamed by the beat, with ties and accidentals placed as a
   copyist would. SheetSage2's padded first bar becomes a real pickup, chord names are spelled
   for the key (B♭maj7/D, not A#maj7/C##), and its sections become rehearsal marks.
-- **Letters** (the switch above the score) writes the tune as note names instead, bar by bar:
-  chord names above, a line under each letter as long as the note is held, and dots above or below
-  for the octaves around the one the tune mostly sits in. It plays and highlights like the score,
-  note by note, prints, and downloads as plain text (`'` higher, `,` lower, `-` hold). New captures
-  open in whichever view was used last.
+- **Letters** (the tick box above the score, off by default) writes each note's letter name under it
+  (C, F♯, B♭…), spelled as it sounds in the key; a note tied on from before gets none. Under a
+  left-hand chord its notes read from the bottom up, and the low bass note has a line of its own
+  beneath. The names are lyric lines, so Verovio spaces the notes to fit them. They are laid out as
+  `F#` and `Bb`, which Verovio can measure (its font tables have no ♯ or ♭, so names with them ran
+  together), and drawn as F♯ and B♭. They light up in red with the notes being played, print, and
+  go into the PDF. The MusicXML download stays a plain score. Tick it when you want them; the
+  choice is remembered for every capture.
 - **Key** transposes the whole score by up to six semitones. **Play** plays the sheet and
   highlights each bar as it sounds (from SheetSage2's downbeats); click a bar to play from there.
   **With video** plays the YouTube tab in time with the sheet, and **Hear** chooses the sound:
@@ -107,7 +111,6 @@ can be edited on the page. SheetSage2's own PDF, PNG pages, MIDI and ABC are sti
 | `sheetsage.js` | Gradio API client: `/gradio_api/upload`, then `/gradio_api/call/transcribe` |
 | `score.js` | Reads SheetSage2's ABC (the native dialect), arranges it and writes MusicXML |
 | `sheet.js` | Engraves MusicXML into pages with Verovio and follows the recording bar by bar |
-| `letters.js` | Letter notes: the arranged tune as note names per bar, on the page and as text |
 | `title.js` | Song title and artist from a YouTube title and channel |
 | `hf-auth.js` | Hugging Face sign-in (OAuth with PKCE through `chrome.identity`); the Kiku AI Space serves its client document and forwards the answer back to the extension |
 | `db.js` | IndexedDB storage for captures and results |

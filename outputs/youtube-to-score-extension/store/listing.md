@@ -10,7 +10,7 @@ Everything the Developer Dashboard asks for, for the store build that `python st
 objects, use `Kiku: Song to Score for YouTube`; only `manifest.json`'s `name` changes.)
 
 **Summary (from the manifest, 132 characters at most):**
-Record part of a YouTube video, or whatever plays in any tab, and turn it into sheet music or letter notes with SheetSage2.
+Record part of a YouTube video, or whatever plays in any tab, and turn it into sheet music with letter names using SheetSage2.
 
 **Category:** Education (or Tools)
 
@@ -25,13 +25,13 @@ SheetSage2, an AI transcription model, writes down the tune and the chords, and 
 beside the video.
 
 - Sheet music: piano score with the melody and chords, engraved in your browser.
-- Letter notes: the tune as note names (C, D, E♭…) with chords above, for anyone who does not read
-  staff notation.
+- Letter names: each note's name (C, D, E♭…) printed under it, for anyone still learning to read
+  staff notation. Off by default; tick Letters above the score to show them.
 - Play along: press With video and the score follows the video as it plays. Hear the piano, the song,
   or both together.
 - Works on other sites too: on any tab that plays music, click the toolbar button, press Record and
   play the music. Sites with copy protection, such as Netflix, cannot be recorded.
-- Print the score, or save it as PDF, MusicXML or a text file of the letter notes.
+- Print the score, or save it as PDF or MusicXML.
 - Captures are kept in your browser, so you can come back to them.
 
 Sign in with Hugging Face so transcriptions run on your own free ZeroGPU quota.
@@ -47,7 +47,7 @@ Open source: https://github.com/Reubencfernandes/musical
 
 **Single purpose:**
 Turns a part of the music playing in a tab the user chooses (usually a YouTube video) into sheet
-music or letter notes, and plays that score along with the video.
+music, and plays that score along with the video.
 
 **Permission justifications:**
 - `tabCapture`: records the audio of the one tab the user chose, for the part they chose, when they

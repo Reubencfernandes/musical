@@ -1,5 +1,5 @@
-// Turns SheetSage2's ABC into sheet music a pianist expects: the melody over a
-// left hand written from the chords (or a one-staff lead sheet), as MusicXML
+// Turns SheetSage2's ABC into sheet music a pianist expects: the melody over
+// SheetSage2's own block chords (or a one-staff lead sheet), as MusicXML
 // with beat-grouped rhythms, beams, ties, accidentals and chord symbols.
 
 // ---- reading the native dialect -------------------------------------------
@@ -210,8 +210,9 @@ export function readEvents(text) {
         const key = keyFromHarte(value);
         if (key) keys.push([at, key]);
       } else if (name === 'chord') {
+        // "N" is no chord: kept as a null symbol so the left hand stops there.
         const symbol = value === 'N' ? null : chordFromHarte(value);
-        if (symbol) chords.push([at, symbol]);
+        if (symbol || value === 'N') chords.push([at, symbol]);
       } else if (name === 'structure') {
         sections.push([at, value]);
       } else if (name === 'melody') {
@@ -235,7 +236,7 @@ export function readEvents(text) {
   const shift = first > 0 ? barOf(firstMeter) - (first % barOf(firstMeter) || barOf(firstMeter)) : 0;
   const pickup = first > 0 ? first % barOf(firstMeter) || barOf(firstMeter) : 0;
   const lastNote = Math.max(0, ...[...notes[0], ...notes[1]].map((n) => n.start + n.units));
-  const end = Math.max(lastNote, ...chords.map(([t]) => t + 1), downbeats[downbeats.length - 1] + 1) + shift;
+  const end = Math.max(lastNote, ...chords.filter(([, s]) => s).map(([t]) => t + 1), downbeats[downbeats.length - 1] + 1) + shift;
 
   // Bars run from bar line to bar line; one that is not a whole bar of its meter takes a meter of its own length.
   const starts = (first > 0 ? [0] : []).concat(downbeats.map((d) => d + shift));
@@ -427,7 +428,7 @@ function readChord(symbol, key, shift) {
   const {kind, text, tones} = QUALITIES[quality];
   const spelled = tones.map(([semi, steps]) => {
     const p = plain(move({...root, octave: 4}, steps, semi), key);
-    return {letter: p.letter, alter: p.alter, steps};
+    return {letter: p.letter, alter: p.alter, steps, semi};
   });
   return {root, bass, kind, text, tones: spelled, symbol};
 }
@@ -610,78 +611,46 @@ function place(pc, low, high) {
   return {...pc, octave: 3};
 }
 
-/** Close voicings of up to three chord tones above the bass, nearest the last one. */
-function voice(chord, bassMidi, previous) {
-  let tones = chord.tones;
-  const bassPc = pcOf(chord.bass || chord.root);
-  if (tones.length > 3) tones = tones.filter((t) => pcOf(t) !== bassPc);
-  if (tones.length > 3) tones = tones.filter((t) => t.steps !== 4);
-  tones = tones.slice(0, 3);
-  let best = null;
-  for (let r = 0; r < tones.length; r++) {
-    const order = [...tones.slice(r), ...tones.slice(0, r)];
-    for (let octave = 2; octave <= 4; octave++) {
-      const stack = [];
-      for (const t of order) {
-        let p = {letter: t.letter, alter: t.alter, octave: stack.length ? stack[stack.length - 1].octave : octave};
-        while (stack.length && midiOf(p) <= midiOf(stack[stack.length - 1])) p = {...p, octave: p.octave + 1};
-        stack.push(p);
-      }
-      const values = stack.map(midiOf);
-      const lowest = Math.min(...values);
-      const highest = Math.max(...values);
-      if (lowest <= bassMidi + 2 || lowest < 46 || highest > 64) continue;
-      const centre = values.reduce((a, b) => a + b, 0) / values.length;
-      const cost = Math.abs(centre - (previous ?? 55));
-      if (!best || cost < best.cost) best = {stack, centre, cost};
-    }
+/** `p`'s letter and accidental in the octave that sounds as MIDI note `midi`. */
+const atMidi = (p, midi) => ({letter: p.letter, alter: p.alter, octave: (midi - NATURAL[p.letter] - p.alter) / 12 - 1});
+
+/**
+ * A chord voiced as SheetSage2 voices it in its chords.mid: the bass (the
+ * slash note, else the root) in octave 2, then the root in octave 3 with the
+ * chord's intervals stacked above it, and a slash note that is not a chord tone
+ * added at its interval.
+ */
+function sheetSageVoicing(chord) {
+  const bass = place(chord.bass || chord.root, 36, 47);
+  const root = place(chord.root, 48, 59);
+  const tones = [...chord.tones];
+  if (chord.bass && !tones.some((t) => pcOf(t) === pcOf(chord.bass))) {
+    tones.push({...chord.bass, semi: (pcOf(chord.bass) - pcOf(chord.root) + 12) % 12});
   }
-  return best;
+  const upper = tones.sort((a, b) => a.semi - b.semi).map((t) => atMidi(t, midiOf(root) + t.semi));
+  return [bass, ...upper];
 }
 
-/** The left hand under one measure, from the chords sounding in it. */
-function leftHand(measure, chords, grid, style, state) {
-  const info = meterInfo(measure.meter, grid);
+/**
+ * The left hand under one measure: SheetSage2's chords, each held from where
+ * SheetSage2 wrote it to the next chord or the bar line, and struck again at
+ * every bar line, as its chords.mid plays them. Nothing is added to the rhythm.
+ */
+function leftHand(measure, chords) {
   const end = measure.start + measure.length;
   let active = null;
   const changes = [];
   for (const c of chords) {
     if (c.time <= measure.start) { active = c; continue; }
     if (c.time >= end) break;
-    // The accompaniment changes on the nearest beat of the bar.
-    const at = Math.round((measure.offset + c.time - measure.start) / info.beat) * info.beat - measure.offset;
-    if (at <= 0) active = c;
-    else if (at < measure.length) {
-      if (changes.length && changes[changes.length - 1].at === at) changes[changes.length - 1].chord = c;
-      else changes.push({at, chord: c});
-    }
+    changes.push({at: c.time - measure.start, chord: c});
   }
   const segments = [{at: 0, chord: active}, ...changes];
   const events = [];
   segments.forEach((segment, i) => {
     const stop = i + 1 < segments.length ? segments[i + 1].at : measure.length;
     const chord = segment.chord?.chord;
-    if (!chord || stop <= segment.at) return;
-    const bass = place(chord.bass || chord.root, 41, 52);
-    const voicing = voice(chord, midiOf(bass), state.centre);
-    if (voicing) state.centre = voicing.centre;
-    const stack = voicing ? voicing.stack : [];
-    if (style === 'held') {
-      events.push({at: segment.at, units: stop - segment.at, pitches: [bass, ...stack]});
-      return;
-    }
-    // 4/4 and 12/8 alternate the bass: root on beat one, the fifth on beat three.
-    const fifth = chord.tones.find((t) => t.steps === 4);
-    const alternate = !!info.middle;
-    for (let at = segment.at, k = 0; at < stop; at += info.beat, k++) {
-      const beatInBar = Math.round((measure.offset + at) / info.beat);
-      const units = Math.min(info.beat, stop - at);
-      let pitches;
-      if (k === 0) pitches = [bass];
-      else if (alternate && beatInBar % 2 === 0 && fifth) pitches = [place(fifth, 41, 52)];
-      else pitches = stack.length ? stack : [bass];
-      events.push({at, units, pitches});
-    }
+    if (chord && stop > segment.at) events.push({at: segment.at, units: stop - segment.at, pitches: sheetSageVoicing(chord)});
   });
   return events;
 }
@@ -691,11 +660,10 @@ const sectionName = (text) => SECTION_NAMES[text.toLowerCase()] || text.charAt(0
 
 /**
  * Arranges a read score.
- *   layout: 'piano' (melody over a left hand from the chords) or 'lead' (one staff)
- *   accompaniment: 'pattern' (bass then chords on the beats) or 'held' (one chord per change)
+ *   layout: 'piano' (melody over SheetSage2's block chords) or 'lead' (one staff)
  *   transpose: semitones; pickup: grid units of a pickup bar SheetSage2 padded out
  */
-export function arrange(score, {layout = 'piano', accompaniment = 'pattern', transpose = 0, pickup = 0} = {}) {
+export function arrange(score, {layout = 'piano', transpose = 0, pickup = 0} = {}) {
   const {grid, bars, vocal, ins} = score;
   const shift = transposition(bars[0].key, transpose);
   const lift = (p) => (shift.semitones ? move(p, shift.steps, shift.semitones) : p);
@@ -703,13 +671,16 @@ export function arrange(score, {layout = 'piano', accompaniment = 'pattern', tra
   const overlaps = (notes, a, b) => notes.some((n) => n.start < b && end(n) > a);
 
   // Chords from both voices, one per moment, spelled for the key they sound in.
+  // A null symbol is "no chord" (events.tsv's N): it stays in as a stop, with chord null.
   const byTime = new Map();
   for (const [time, symbol] of [...ins.chords, ...vocal.chords]) byTime.set(time, symbol);
   const keyAt = (time) => moveKey(bars.filter((b) => b.start <= time).pop()?.key ?? bars[0].key, shift);
   const chords = [...byTime].sort((a, b) => a[0] - b[0])
-    .map(([time, symbol]) => ({time, chord: readChord(symbol, keyAt(time), shift)}))
-    .filter((c) => c.chord);
-  const hasChords = chords.length > 0;
+    .map(([time, symbol]) => ({time, chord: symbol == null ? null : readChord(symbol, keyAt(time), shift), stop: symbol == null}))
+    .filter((c) => c.chord || c.stop)
+    // A repeat of the harmony already sounding (or a second stop) changes nothing.
+    .filter((c, i, all) => i === 0 || (c.chord ? chordLabel(c.chord) : null) !== (all[i - 1].chord ? chordLabel(all[i - 1].chord) : null));
+  const hasChords = chords.some((c) => c.chord);
   const piano = layout === 'piano' && hasChords;
 
   // The melody: the vocal line wherever it sings in a bar, the instrumental line elsewhere.
@@ -771,6 +742,8 @@ export function arrange(score, {layout = 'piano', accompaniment = 'pattern', tra
     for (const c of chords) {
       const opening = m === measures[0] && c.time <= m.start && !chords.some((d) => d.time > c.time && d.time <= m.start);
       if (!opening && (c.time < m.start || c.time >= stop)) continue;
+      // After a stop, the next chord is named again even if it is the same one.
+      if (!c.chord) { shown = null; continue; }
       const label = chordLabel(c.chord);
       if (label === shown) continue;
       shown = label;
@@ -779,7 +752,6 @@ export function arrange(score, {layout = 'piano', accompaniment = 'pattern', tra
   }
 
   // Staves: melody events per measure, and the left hand when there is one.
-  const state = {centre: null};
   for (const m of measures) {
     const stop = m.start + m.length;
     const tune = melody.filter((n) => n.start < stop && n.end > m.start).map((n) => ({
@@ -790,7 +762,11 @@ export function arrange(score, {layout = 'piano', accompaniment = 'pattern', tra
       tieOut: n.tieOut || n.end > stop,
     }));
     m.staves = [notate(tune, m, grid)];
-    if (piano) m.staves.push(notate(leftHand(m, chords, grid, accompaniment, state), m, grid));
+    // SheetSage2's ABC has no "no chord" mark, so a chord would sound on through
+    // a quiet stretch. A bar where neither voice was heard and no chord starts rests.
+    const heard = overlaps(vocal.notes, m.start, stop) || overlaps(ins.notes, m.start, stop);
+    const changes = chords.some((c) => c.chord && c.time >= m.start && c.time < stop);
+    if (piano) m.staves.push(notate(heard || changes ? leftHand(m, chords) : [], m, grid));
   }
 
   const pitches = melody.map((n) => midiOf(n.pitch));
@@ -806,7 +782,30 @@ function pitchXml(p) {
   return `<pitch><step>${p.letter}</step>${p.alter ? `<alter>${p.alter}</alter>` : ''}<octave>${p.octave}</octave></pitch>`;
 }
 
-function noteXml(item, staff, voiceNumber) {
+// Written as # and b: Verovio measures text with its own font tables, which have
+// no ♯ or ♭, so it would space names with those signs too tightly and they would
+// run into each other. sheet.js draws the real signs once the page is laid out.
+const NAME_ACCIDENTAL = {1: '#', 2: '##', [-1]: 'b', [-2]: 'bb'};
+
+/** A pitch's letter name as it sounds in its key, such as F# or Bb. */
+const noteName = (p) => p.letter + (NAME_ACCIDENTAL[p.alter] || '');
+
+const lyricXml = (number, names) => `<lyric number="${number}" placement="below"><syllabic>single</syllabic><text>${esc(names.map(noteName).join(' '))}</text></lyric>`;
+
+/**
+ * The letter names written under a struck note or chord, as lyric lines. A
+ * single note gets its name. A left-hand chord gets its upper notes, from the
+ * bottom up, on the first line, and its bass note (the lowest, an octave or so
+ * under the rest) alone on a second line beneath, so the lines stack like the staff.
+ */
+function namesXml(item) {
+  if (item.tieStop) return '';
+  const [bass, ...upper] = item.pitches;
+  return upper.length && item.pitches.length > 2 ? lyricXml(1, upper) + lyricXml(2, [bass]) : lyricXml(1, item.pitches);
+}
+
+/** `name`: write the letter names under the note or chord, unless it is tied on from before. */
+function noteXml(item, staff, voiceNumber, name = false) {
   const out = [];
   if (item.rest) {
     out.push(`<note>${item.whole ? '<rest measure="yes"/>' : '<rest/>'}<duration>${item.units}</duration><voice>${voiceNumber}</voice>`
@@ -817,10 +816,11 @@ function noteXml(item, staff, voiceNumber) {
     const ties = (item.tieStop ? '<tie type="stop"/>' : '') + (item.tieStart ? '<tie type="start"/>' : '');
     const tied = (item.tieStop ? '<tied type="stop"/>' : '') + (item.tieStart ? '<tied type="start"/>' : '');
     const beams = i === 0 ? Object.entries(item.beams).map(([level, kind]) => `<beam number="${level}">${kind}</beam>`).join('') : '';
+    const lyric = name && i === 0 ? namesXml(item) : '';
     out.push(`<note>${i ? '<chord/>' : ''}${pitchXml(p)}<duration>${item.units}</duration>${ties}<voice>${voiceNumber}</voice>`
       + `<type>${item.value.type}</type>${'<dot/>'.repeat(item.value.dots)}`
       + (p.accidental ? `<accidental>${p.accidental}</accidental>` : '')
-      + `<staff>${staff}</staff>${beams}${tied ? `<notations>${tied}</notations>` : ''}</note>`);
+      + `<staff>${staff}</staff>${beams}${tied ? `<notations>${tied}</notations>` : ''}${lyric}</note>`);
   });
   return out.join('');
 }
@@ -844,8 +844,11 @@ function tempoXml(tempo, meter) {
 const clefXml = (clef, number) => `<clef${number ? ` number="${number}"` : ''}><sign>${clef.sign}</sign><line>${clef.line}</line>`
   + (clef.octave ? `<clef-octave-change>${clef.octave}</clef-octave-change>` : '') + '</clef>';
 
-/** MusicXML for an arranged score, with the title block. */
-export function toMusicXML(arranged, {title = 'Untitled', composer = '', arranger = '', software = 'YouTube to Score'} = {}) {
+/**
+ * MusicXML for an arranged score, with the title block. `names` writes the
+ * letter names (C, F♯, B♭…) under the notes of both hands, for readers learning the staff.
+ */
+export function toMusicXML(arranged, {title = 'Untitled', composer = '', arranger = '', software = 'YouTube to Score', names = false} = {}) {
   const {grid, measures, clefs} = arranged;
   const staves = clefs.length;
   const out = [
@@ -895,7 +898,7 @@ export function toMusicXML(arranged, {title = 'Untitled', composer = '', arrange
           const harmony = pending.shift();
           out.push(harmonyXml(harmony, harmony.at - item.at));
         }
-        out.push(noteXml(item, s + 1, s ? 5 : 1));
+        out.push(noteXml(item, s + 1, s ? 5 : 1, names));
       }
     });
     if (i === measures.length - 1) out.push('<barline location="right"><bar-style>light-heavy</bar-style></barline>');

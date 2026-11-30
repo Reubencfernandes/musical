@@ -109,12 +109,6 @@
               <button class="chip" type="button" role="radio" data-layout="lead">Lead sheet</button>
             </div>
           </div>
-          <label class="field">Left hand
-            <select id="sheet-hand">
-              <option value="pattern">Bass and chords</option>
-              <option value="held">Held chords</option>
-            </select>
-          </label>
           <div class="field">
             <span id="key-label">Key</span>
             <div class="stepper" role="group" aria-labelledby="key-label">
@@ -153,10 +147,7 @@
 
         <div class="score-toolbar">
           <div class="toolbar-group">
-            <div class="notation-choice" role="radiogroup" aria-label="Show the music as">
-              <button class="segment" type="button" role="radio" data-notation="staff" title="Notes on the staff">Sheet music</button>
-              <button class="segment" type="button" role="radio" data-notation="letters" title="Note names, like C D E, bar by bar">Letters</button>
-            </div>
+            <label class="follow" title="Write each note's letter name (C, F♯, B♭…) under it"><input id="names" type="checkbox"> Letters</label>
             <span class="divider"></span>
             <label class="follow"><input id="follow" type="checkbox" checked> Follow notes</label>
             <span class="divider"></span>
@@ -173,7 +164,6 @@
               <div id="download-items">
                 <button id="download-pdf" type="button">Score · PDF</button>
                 <a id="sheet-xml" download>Score · MusicXML</a>
-                <a id="letters-txt" download>Letter notes · text</a>
               </div>
             </details>
           </div>
