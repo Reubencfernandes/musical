@@ -108,7 +108,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             const Text('Servers', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(
-              'Kiku AI runs ACE-Step 1.5 and YuE2 on private Modal GPUs; the engine Space runs transcription, stems, lyrics and ACE-Step 1 on your Hugging Face allowance.',
+              'Kiku AI runs ACE Music V1 Flash on private Modal GPUs; the engine Space runs transcription, stems, lyrics and prompt writing on your Hugging Face allowance.',
               style: TextStyle(fontSize: 12, height: 1.5, color: colors.muted),
             ),
             const SizedBox(height: 12),
@@ -137,7 +137,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             ),
             const Divider(height: 32),
             Text(
-              'YuE2 and SheetSage2 are CC BY-NC 4.0 (non-commercial); ACE-Step and Z-Image Turbo are Apache 2.0 and Demucs MIT. '
+              'SheetSage2 is CC BY-NC 4.0 (non-commercial); Z-Image Turbo is Apache 2.0 and Demucs MIT. '
               'Supreme and Bespoke Stencil are by Indian Type Foundry via Fontshare; abcjs is MIT.',
               style: TextStyle(fontSize: 11, height: 1.5, color: colors.faint),
             ),

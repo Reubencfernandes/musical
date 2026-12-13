@@ -52,7 +52,7 @@ class Making {
 
 /// How to describe a song: a one-line idea (Simple) or style and lyrics (Custom).
 class SongRequest {
-  const SongRequest.simple({required String this.idea, required this.instrumental, this.model = Model.ace15})
+  const SongRequest.simple({required String this.idea, required this.instrumental, this.model = Model.flash})
     : caption = '',
       lyrics = '',
       duration = null,
@@ -84,7 +84,7 @@ String titleFrom(String text) {
 }
 
 /// The user's songs: what is in their library plus what was made here, and the
-/// songs being made. Simple mode lets ACE-Step's language model write the
+/// songs being made. Simple mode lets the writer write the
 /// style and lyrics first, as on the web.
 class SongsController extends ChangeNotifier {
   SongsController(this.engine, this.library, this.auth);

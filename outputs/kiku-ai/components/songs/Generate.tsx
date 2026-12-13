@@ -6,12 +6,11 @@ import AnimatedHeight from '@/components/AnimatedHeight';
 import {SongSkeletons} from '@/components/Skeleton';
 import {MakingRow,SongRow} from './SongList';
 import CoverSource,{type Source} from './CoverSource';
-import YuE2Controls from './YuE2Controls';
+import FlashControls from './FlashControls';
 import {type Request,useSongs} from './useSongs';
 import {allowSaving} from '@/lib/library';
 import {runJob} from '@/lib/studio/engine';
 import {type Controls,type Meta,DEFAULT_CONTROLS} from '@/lib/jobs';
-import {type Model,MODELS,SUPPORTS,modelLabel} from '@/lib/studio/models';
 import type {LyricsResult} from '@/lib/types';
 import type {User} from '@/components/shell/session';
 import RequireSession from '@/components/shell/RequireSession';
@@ -21,23 +20,19 @@ export function GenerateScreen(){return <RequireSession>{user=><Generate user={u
 
 const TAGS=['Intro','Verse','Pre-Chorus','Chorus','Bridge','Outro','Instrumental'];
 const LENGTHS=[{value:0,label:'Auto'},{value:30,label:'30 s'},{value:60,label:'1 min'},{value:120,label:'2 min'},{value:180,label:'3 min'}];
-/**
- * The models that can sing a song, both on Kiku's Modal GPUs, with what sets each
- * apart here. A song starts on the first; covers are always YuE2-Turbo's.
- */
-const SINGERS=MODELS.filter(m=>SUPPORTS.song.includes(m.id));
-const NOTES:Partial<Record<Model,string>>={yue2:'strong vocals and melody',ace15:'fast, follows the style'};
+/** Generation is served by ACE Music V1 Flash. */
+const MODEL='flash' as const;
 const MODES=['simple','custom','cover'] as const;
 
 export default function Generate({user}:{user:User}){
  const songs=useSongs();
  const [mode,setMode]=useState<'simple'|'custom'|'cover'>('simple'),[idea,setIdea]=useState(''),[instrumental,setInstrumental]=useState(false);
- const [caption,setCaption]=useState(''),[lyrics,setLyrics]=useState(''),[length,setLength]=useState(0),[model,setModel]=useState<Model>(SUPPORTS.song[0]);
+ const [caption,setCaption]=useState(''),[lyrics,setLyrics]=useState(''),[length,setLength]=useState(0);
  const [meta,setMeta]=useState<Meta|undefined>(),[enhancing,setEnhancing]=useState(false),[error,setError]=useState(''),[filter,setFilter]=useState('');
  const [now,setNow]=useState(()=>Date.now());
  // Cover mode: the dropped song, the new style, and its words once read (empty sings the song's own).
  const [source,setSource]=useState<Source|null>(null),[style,setStyle]=useState(''),[words,setWords]=useState(''),[listening,setListening]=useState('');
- const [harmony,setHarmony]=useState<'keep'|'free'>('keep'),[controls,setControls]=useState<Controls>(DEFAULT_CONTROLS);
+ const [harmony,setHarmony]=useState<'keep'|'free'>('free'),[controls,setControls]=useState<Controls>(DEFAULT_CONTROLS);
  const listen=useRef<AbortController|null>(null);
  useEffect(()=>()=>listen.current?.abort(),[]);
  const lyricsBox=useRef<HTMLTextAreaElement>(null),started=useRef(false);
@@ -47,7 +42,7 @@ export default function Generate({user}:{user:User}){
   if(started.current)return;started.current=true;
   try{const raw=sessionStorage.getItem(HANDOFF);if(!raw)return;sessionStorage.removeItem(HANDOFF);
    const handed=JSON.parse(raw) as {idea:string;instrumental:boolean};
-   if(handed.idea?.trim()){setIdea(handed.idea);setInstrumental(!!handed.instrumental);songs.create({mode:'simple',idea:handed.idea.trim(),instrumental:!!handed.instrumental,model});}
+   if(handed.idea?.trim()){setIdea(handed.idea);setInstrumental(!!handed.instrumental);songs.create({mode:'simple',idea:handed.idea.trim(),instrumental:!!handed.instrumental,model:MODEL});}
   }catch{}
  },[]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,14 +70,10 @@ export default function Generate({user}:{user:User}){
    setCaption(result.caption.slice(0,2000));setMeta(result.meta);}
   catch(e){setError((e as Error).message);}finally{setEnhancing(false);}
  }
- // YuE2-Turbo sings a song to the length of its lyrics; ACE-Step 1.5 and instrumentals take one.
- const timed=instrumental||model==='ace15';
- // Temperature and guidance are YuE2-Turbo's.
- const sampling=mode==='cover'||model==='yue2';
  function create(event:React.FormEvent){
   event.preventDefault();setError('');
   let request:Request;
-  if(mode==='simple'){if(!idea.trim()){setError('Describe the song you want to make.');return;}request={mode,idea:idea.trim(),instrumental,model,controls:sampling?controls:undefined};}
+  if(mode==='simple'){if(!idea.trim()){setError('Describe the song you want to make.');return;}request={mode,idea:idea.trim(),instrumental,model:MODEL,controls};}
   else if(mode==='cover'){
    if(!source){setError('Drop the song you want to cover.');return;}
    if(!style.trim()){setError('Describe the new style: genre, mood, instruments, voice.');return;}
@@ -90,7 +81,7 @@ export default function Generate({user}:{user:User}){
   }else{
    if(!caption.trim()){setError('Describe the style: genre, mood, instruments, texture.');return;}
    if(!instrumental&&!lyrics.trim()){setError('Add lyrics, or switch on Instrumental.');return;}
-   request={mode,caption:caption.trim(),lyrics:lyrics.trim(),instrumental,model,duration:timed&&length||null,meta,controls:sampling?controls:undefined};
+   request={mode,caption:caption.trim(),lyrics:lyrics.trim(),instrumental,model:MODEL,duration:instrumental&&length||null,meta,controls};
   }
   songs.create(request);
  }
@@ -117,7 +108,7 @@ export default function Generate({user}:{user:User}){
      </div>
      <p id="cover-harmony-note" className="gen-cover-note" aria-live="polite">{harmony==='keep'
       ?'Keep the tune and chords, with a new performance in your style.'
-      :'Keep the tune and let YuE2 reimagine the chords and arrangement.'}{instrumental?' The melody is played on instruments.':''}</p>
+      :'Keep the tune and let Flash reimagine the chords and arrangement.'}{instrumental?' The melody is played on instruments.':''}</p>
     </div>
     <label className="gen-field flex flex-col gap-[7px] text-[12px] text-hub-muted"><span>New style</span>
      <textarea value={style} onChange={e=>setStyle(e.target.value)} rows={4} maxLength={2000} placeholder="Genre, mood, instruments, voice: e.g. slow jazz ballad, brushed drums, upright bass, smoky female vocal"/></label>
@@ -130,7 +121,7 @@ export default function Generate({user}:{user:User}){
    </>:mode==='simple'?<>
     <label className="gen-field flex flex-col gap-[7px] text-[12px] text-hub-muted"><span>Describe the song</span>
      <textarea value={idea} onChange={e=>setIdea(e.target.value)} rows={5} maxLength={500} placeholder="A warm acoustic love song about the first snow, soft female vocal…"/></label>
-    <p className="gen-note">Kiku writes the style and lyrics from your idea, then {modelLabel(model)} performs it.</p>
+    <p className="gen-note">Kiku writes the style and lyrics from your idea, then ACE Music V1 Flash performs it.</p>
    </>:<>
     <label className="gen-field flex flex-col gap-[7px] text-[12px] text-hub-muted"><span>Style</span>
      <textarea value={caption} onChange={e=>{setCaption(e.target.value);setMeta(undefined);}} rows={4} maxLength={2000} placeholder="Genre, mood, instruments, texture, era: e.g. dreamy indie pop, shimmering guitars, soft female vocal, warm and nostalgic"/></label>
@@ -144,14 +135,12 @@ export default function Generate({user}:{user:User}){
     {!instrumental&&<div className="gen-tags" aria-label="Insert a section">{TAGS.map(t=><button key={t} type="button" onClick={()=>tag(t)}>[{t}]</button>)}</div>}
     {!instrumental&&<p className="gen-note">Keep lines to about 6–10 syllables and leave a blank line between sections.</p>}
    </>}
-    {mode!=='cover'&&<div className="gen-row">
-     <label className={'gen-select'+(mode==='custom'&&timed?'':' col-span-2')}><span>Model</span><select value={model} onChange={e=>setModel(e.target.value as Model)}>
-      {SINGERS.map(m=><option key={m.id} value={m.id}>{m.label} · {NOTES[m.id]}</option>)}</select></label>
-     {mode==='custom'&&timed&&<label className="gen-select"><span>Length</span><select value={length} onChange={e=>setLength(Number(e.target.value))}>
-      {LENGTHS.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label>}
+    {mode==='custom'&&instrumental&&<div className="gen-row">
+     <label className="gen-select"><span>Length</span><select value={length} onChange={e=>setLength(Number(e.target.value))}>
+      {LENGTHS.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label>
     </div>}
    </div></AnimatedHeight>
-   {sampling&&<YuE2Controls value={controls} change={setControls}/>}
+   <FlashControls value={controls} change={setControls}/>
    <label className="gen-switch"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/><span>Instrumental</span></label>
    {error&&<p className="gen-error" role="alert">{error}</p>}
    <button type="submit" className="gen-create"><AudioLines size={17}/> Create</button>

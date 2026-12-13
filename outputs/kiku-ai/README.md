@@ -8,9 +8,7 @@ app_port: 7860
 short_description: AI music studio that builds a band around your voice
 models:
   - m-a-p/SheetSage2
-  - m-a-p/YuE2-3B
-  - ACE-Step/Ace-Step1.5
-  - ACE-Step/ACE-Step-v1-3.5B
+  - ACE-Music/ACE-Music-V1-Flash
   - Tongyi-MAI/Z-Image-Turbo
   - HeartMuLa/HeartTranscriptor-oss
 tags:
@@ -19,6 +17,11 @@ tags:
   - text-to-music
   - music-transcription
 ---
+
+## Current music engine
+
+ACE Music V1 Flash replaces the older generation engines described below. See [Flash deployment](../kiku-modal/FLASH.md). Select audio and run **Transcribe** for a synchronized SheetSage2 melody track. **Accompany** generates an independent backing from the melody.
+
 
 # Kiku AI
 

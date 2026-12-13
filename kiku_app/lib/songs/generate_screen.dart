@@ -24,7 +24,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
   final _idea = TextEditingController(), _caption = TextEditingController(), _lyrics = TextEditingController();
   final _filter = TextEditingController();
   bool _simple = true, _instrumental = false, _enhancing = false;
-  Model _model = Model.ace15;
+  final Model _model = Model.flash;
   int _length = 0;
   Map<String, dynamic>? _meta;
   String _error = '';
@@ -187,23 +187,14 @@ class _GenerateScreenState extends State<GenerateScreen> {
             ],
           ],
           const SizedBox(height: 16),
-          DropdownButtonFormField<Model>(
-            initialValue: _model,
-            decoration: const InputDecoration(labelText: 'Model'),
-            items: const [
-              DropdownMenuItem(value: Model.ace15, child: Text('ACE-Step 1.5 · fast, follows the style')),
-              DropdownMenuItem(value: Model.yue2, child: Text('YuE2 · strong vocals and melody')),
-            ],
-            onChanged: (m) => setState(() => _model = m ?? Model.ace15),
-          ),
+          Text(_model.label),
           if (!_simple) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
-              key: ValueKey(_model == Model.yue2 && !_instrumental),
-              initialValue: _model == Model.yue2 && !_instrumental ? 0 : _length,
+              initialValue: _length,
               decoration: const InputDecoration(labelText: 'Length'),
               items: [for (final e in _lengths.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-              onChanged: _model == Model.yue2 && !_instrumental ? null : (v) => setState(() => _length = v ?? 0),
+              onChanged: (v) => setState(() => _length = v ?? 0),
             ),
           ],
           SwitchListTile(

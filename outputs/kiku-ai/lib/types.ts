@@ -7,7 +7,7 @@ export type GenerationReport={seed?:number;locked?:boolean;truncated?:boolean;ma
 export type SongResult = {status:string;audio?:Download;artifacts?:Download;abc:string;seed?:number;report?:GenerationReport};
 /** What the engine measured in a take: the grid and chords a band was written to. */
 export type Analysis = {tempo:number;key:string;duration?:number;offset?:number;beats?:number[];chords:{time:number;name:string}[];separated?:boolean;
- /** YuE2 bands: when each bar starts, and whether the band was warped onto them. */
+ /** Recorded bands: when each bar starts, and whether the band was warped onto them. */
  bars?:number[];locked?:boolean;truncated?:boolean;abc?:string;seed?:number;voice?:boolean;mix?:{vocal:number;backing:number}};
 export type PartResult = {status:string;audio?:Download;prompt:string;analysis?:Analysis};
 /** One bar of a score SheetSage2 read, timed in the recording it came from. */

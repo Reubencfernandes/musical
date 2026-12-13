@@ -4,7 +4,7 @@ import {FileAudio,Upload,X} from 'lucide-react';
 import {Skeleton} from '@/components/Skeleton';
 import {encodeWav} from '@/lib/studio/audio';
 
-/** YuE2 covers and lyric reading both take up to five minutes of a song at once. */
+/** Flash covers and lyric reading both take up to five minutes of a song at once. */
 export const COVER_SECONDS=300;
 export type Source={name:string;wav:Blob;seconds:number;full:number};
 

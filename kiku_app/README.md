@@ -27,8 +27,8 @@ account, so a song made on the phone opens in the browser and the other way roun
 | Section | What you can do |
 | --- | --- |
 | **Home** | Type an idea and tap **Create** to start the song in Generate. Shortcuts to the other sections and your recent songs. |
-| **Generate** | **Simple**: a one-line idea, and ACE-Step's planner writes the style and lyrics. **Custom**: your own style and lyrics, with section tags and **Enhance**. Choose ACE-Step 1.5 or YuE2, instrumental or not, and the length. Each song shows its place in the queue and its progress, gets DreamLite cover art, and can be renamed, shared, opened in the studio or deleted. |
-| **Studio** | A small multitrack editor. Import or record audio, set mute, solo, volume and pan per track, split clips, undo and redo, and export the mix as WAV. Select a clip, or long-press and drag across one, then choose **Restyle**, **Rewrite**, **Extend**, **Cover** (YuE2), **Stems** (Demucs) or **Lyrics**. With nothing selected, choose **Add instrument** (drums, bass, keys, guitar, strings, synth or full band), **Instrumental** or **Song**. Results arrive as takes under their source, and you can switch each take on or off. |
+| **Generate** | Create songs and instrumentals with ACE Music V1 Flash. Simple mode uses the engine writer to prepare the prompt. |
+| **Studio** | Select a clip and tap **Transcribe** to add a playable SheetSage2 melody alongside it. Mute or solo either track. You can also make a Flash cover, separate stems or read lyrics. |
 | **Score** | Choose or record a recording (5 seconds to 10 minutes) and SheetSage2 writes a lead sheet. It is engraved with abcjs and the web app's own layout code. The current bar follows the recording as it plays; tap a bar to jump there. Share the PDF, MIDI, MusicXML, ABC or every file. |
 | **Library** | Your songs, studio projects and scores, kept in the private dataset `<you>/kiku-ai-library` that the web app uses. |
 
@@ -122,8 +122,8 @@ connection and with your own Hugging Face token:
 flowchart LR
   app["Kiku AI app"]
   web["Kiku-AI Space<br>(Next.js server)"]
-  modal["Private Modal GPUs<br>ACE-Step 1.5 · YuE2 · DreamLite"]
-  engine["Kiku-Engine Space<br>(Gradio, ZeroGPU)<br>SheetSage2 · Demucs · lyrics · ACE-Step 1"]
+  modal["Private Modal GPUs<br>ACE Music V1 Flash"]
+  engine["Kiku-Engine Space<br>(Gradio, ZeroGPU)<br>SheetSage2 · Demucs · lyrics"]
   hub["Hugging Face Hub<br>your kiku-ai-library dataset"]
   app -- "bearer token" --> web --> modal
   app -- "bearer token" --> engine
@@ -132,8 +132,8 @@ flowchart LR
 
 | What | Where it runs | Whose GPU time |
 | --- | --- | --- |
-| Generate with ACE-Step 1.5 or YuE2, the Simple-mode planner, Enhance, cover art; studio Restyle, Rewrite, Extend, Add instrument, Instrumental and Song with those models; Cover | Kiku AI server (`https://reubencf-kiku-ai.hf.space`), which runs the job on Modal | Kiku's |
-| Score (SheetSage2), Stems (Demucs), Lyrics, and anything run with ACE-Step 1 | Kiku Engine (`https://reubencf-kiku-engine.hf.space`) | Your Hugging Face ZeroGPU allowance |
+| ACE Music V1 Flash generation, parts and covers | Kiku AI server (`https://reubencf-kiku-ai.hf.space`), which runs the job on Modal | Kiku's |
+| Score (SheetSage2), Stems (Demucs), Lyrics, Simple mode and Enhance | Kiku Engine (`https://reubencf-kiku-engine.hf.space`) | Your Hugging Face ZeroGPU allowance |
 | Library | Hugging Face Hub | none |
 
 The server checks the bearer token with Hugging Face (`whoami-v2`) and keeps the answer for five
@@ -226,7 +226,7 @@ android/, ios/, macos/   platform projects, including the native audio decoders
 | You see | What to do |
 | --- | --- |
 | Hugging Face sign-in shows an error about the redirect, or never returns to the app | The deployed Kiku-AI Space is older than the app; redeploy it (see [Signing in](#signing-in)), or use an access token meanwhile. |
-| "Your Hugging Face GPU allowance is used up for now" | Score, Stems, Lyrics and ACE-Step 1 use your own ZeroGPU allowance. It resets 24 hours after your first use; PRO accounts get more. |
+| "Your Hugging Face GPU allowance is used up for now" | Score, Stems, Lyrics and Enhance use your own ZeroGPU allowance. It resets 24 hours after your first use; PRO accounts get more. |
 | "The engine is waking up" | The Space was asleep. Wait a minute and try again. |
 | "Kiku restarted while this was running" | The Kiku-AI Space restarted (a redeploy does this) and the job was lost. Run it again. |
 | "Allow Kiku AI to save to your Hugging Face account" | Sign out, sign in again and approve saving, or use a write token. |
@@ -235,7 +235,7 @@ android/, ios/, macos/   platform projects, including the native audio decoders
 ## Limits
 
 - Audio sent from the studio is 3 seconds to 4 minutes. Stems take up to 6 minutes, and covers
-  and lyrics up to 5. ACE-Step 1.5 rewrites 3 to 90 seconds at a time. Transcription takes 5
+  and lyrics up to 5. Transcription takes 5
   seconds to 10 minutes.
 - Sheet music is drawn on Android, iOS and macOS. Anywhere else the score is shown as ABC text.
 - The studio has no clip dragging or trimming yet. Split, delete, undo, takes and the mixer are

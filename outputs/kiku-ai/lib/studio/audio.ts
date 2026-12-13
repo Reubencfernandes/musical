@@ -1,7 +1,7 @@
 import {type Clip,type Project,audible,clipEnd} from './model';
 import {type LivePeaks,livePeaks,liveSeconds,pushLive} from './waveform';
 
-/** Rate for audio sent to the engine. ACE-Step works at 44.1 kHz, so more would only cost upload time. */
+/** Rate for audio sent to the engine. Keep analysis uploads at 44.1 kHz. */
 export const RENDER_RATE=44100;
 const FADE=0.04;
 

@@ -7,7 +7,7 @@ class Defaults {
   /// The Kiku AI web app: its OAuth client document and its private Modal GPU routes.
   static const appOrigin = 'https://reubencf-kiku-ai.hf.space';
 
-  /// The Gradio ZeroGPU engine: transcription, stems, lyrics and ACE-Step 1.
+  /// The Gradio ZeroGPU engine: transcription, stems, lyrics and prompt writing.
   static const engineOrigin = 'https://reubencf-kiku-engine.hf.space';
 
   /// The Gradio ZeroGPU Space that paints song covers with Z-Image Turbo.

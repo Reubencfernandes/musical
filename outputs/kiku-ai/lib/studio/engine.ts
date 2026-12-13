@@ -1,6 +1,6 @@
 import type {Client} from '@gradio/client';
 import type {Download} from '@/lib/types';
-import {JOBS,type Engine,type Input,type Job,type Spec,asFile,explain,modalApp,route} from '@/lib/jobs';
+import {JOBS,type Engine,type Input,type Job,type Spec,asFile,explain,FLASH,route} from '@/lib/jobs';
 import {encodeWav} from './audio';
 import type {Model} from './models';
 
@@ -93,7 +93,7 @@ const backOnline=(signal:AbortSignal)=>new Promise<void>(done=>{
 });
 
 /**
- * ACE-Step 1.5 and YuE2-Turbo run on our private Modal GPUs, through the
+ * ACE Music V1 Flash runs on our private Modal GPUs, through the
  * authenticated app server. The job lives on the server, not in this connection: when
  * Hugging Face's proxy drops the stream, or the browser goes offline, this
  * reattaches and carries on from the last event it saw instead of losing the
@@ -184,6 +184,23 @@ async function followModal<T>(response:Response|null,id:string,{signal,status,pr
  * then the other; a job that fails says so.
  */
 export async function runJob<T>(name:Job,input:Input,{signal,status,progress,job}:Call):Promise<T>{
+ if((name==='cover'||name==='part')&&input instanceof FormData&&input.get('audio') instanceof Blob){
+  const copy=new FormData();input.forEach((value,key)=>copy.append(key,value));input=copy;
+  const source=input.get('audio') as Blob;
+  const needsLyrics=name==='cover'&&input.get('voice')!=='play'&&!input.get('lyrics');
+  if(!input.get('abc')){
+   const form=new FormData();form.set('audio',source);form.set('words',String(needsLyrics));
+   const read=await runJob<import('@/lib/types').ScoreRead>('score',form,{signal,status,progress});
+   if(!read.abc)throw new Error('SheetSage2 could not find a melody.');
+   input.set('abc',read.abc);
+   if(needsLyrics)input.set('lyrics',read.summary?.lyrics||'');
+  }else if(needsLyrics){
+   const form=new FormData();form.set('audio',source);
+   const result=await runJob<{lyrics:string}>('lyrics',form,{signal,status,progress});
+   input.set('lyrics',result.lyrics);
+  }
+  input.delete('audio');
+ }
  const spec=JOBS[name],picked=route(spec,input);
  if('error' in picked)throw new Error(picked.error);
  const {engine,model}=picked,built=spec.build(input,model);
@@ -197,7 +214,7 @@ export async function runJob<T>(name:Job,input:Input,{signal,status,progress,job
   if(seconds!==null&&seconds>limits.max+0.05)throw new Error(`The engine takes up to ${limits.max/60} minutes at once. Select a shorter part; nothing was submitted.`);
  }
  const call={signal,status,progress,job};
- return modalApp(engine)?runModal<T>(name,input,call):runSpace<T>(engine,spec,model,built,audio,call);
+ return engine===FLASH?runModal<T>(name,input,call):runSpace<T>(engine,spec,model,built,audio,call);
 }
 
 /**

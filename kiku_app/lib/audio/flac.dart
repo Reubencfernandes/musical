@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'pcm.dart';
 
-/// FLAC in pure Dart: YuE2 returns FLAC, and songs are kept as FLAC in the
+/// FLAC in pure Dart: songs are kept as FLAC in the
 /// user's library because the app has no MP3 encoder. Browsers play FLAC, so
 /// the web app opens them too.
 

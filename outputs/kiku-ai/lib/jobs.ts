@@ -1,16 +1,13 @@
-import {type Model,modelLabel,modelOf} from '@/lib/studio/models';
+import {type Model,modelOf} from '@/lib/studio/models';
 import {readScore,writeScore} from '@/lib/studio/score';
-import type {CoverResult,Download,LyricsResult,PartResult,ScoreRead,ScoreResult,ScoreTiming,SongResult,StemsResult} from '@/lib/types';
+import type {Download,LyricsResult,ScoreRead,ScoreResult,ScoreTiming,StemsResult} from '@/lib/types';
 
 /**
- * Every engine job the app runs: which engine serves it, how the request is
+ * Every engine job the app runs: which Space serves it, how the request is
  * checked and turned into the endpoint's arguments, and how the reply is read.
  *
- * ACE-Step 1.5 and YuE2-Turbo run on Kiku's private Modal GPUs, and only there:
- * the browser sends those jobs to /api/modal/jobs, which holds the Modal
- * credentials. What stays on Hugging Face (SheetSage2, Demucs, HeartTranscriptor,
- * artwork and ACE-Step 1) the browser calls itself, with the user's own token
- * (see lib/studio/engine.ts). Hugging Face
+ * Generation uses private Modal Flash. SheetSage2 and other analysis tools stay on the Space.
+ * Hugging Face
  * rate-limits Spaces by the caller's address, and this app's Docker Space shares
  * its outgoing address with other Spaces, so calls made from the server were
  * turned away with 429s that each user's own connection never sees.
@@ -19,22 +16,11 @@ export type Engine={space:string;origin:string};
 export const ENGINE:Engine={
  space:process.env.NEXT_PUBLIC_HF_ENGINE_SPACE||'Reubencf/Kiku-Engine',
  origin:process.env.NEXT_PUBLIC_HF_ENGINE_ORIGIN||'https://reubencf-kiku-engine.hf.space'};
-/**
- * The two private Modal apps (outputs/kiku-modal). Their origins here are the
- * deployed defaults; the server reads MODAL_ENGINE_ORIGIN and MODAL_YUE2_ORIGIN
- * over them (lib/modal-engine.ts) and is the only caller.
- */
-export const ACE15:Engine={space:'Modal ACE-Step 1.5',origin:'https://konkanillm--kiku-acestep15-engine-web.modal.run'};
-export const YUE2:Engine={space:'Modal YuE2',origin:'https://konkanillm--kiku-yue2-engine-web.modal.run'};
-export type ModalApp='ace15'|'yue2';
-/** The Modal app behind an engine, or null for the Hugging Face Spaces. */
-export const modalApp=(engine:Engine):ModalApp|null=>engine===ACE15?'ace15':engine===YUE2?'yue2':null;
+export const FLASH:Engine={space:'ACE Music V1 Flash',origin:'https://konkanillm--kiku-flash-web.us-east.modal.run'};
 /** Song artwork: Z-Image Turbo on its own ZeroGPU Space, called with the user's token like the engine. */
 export const ART:Engine={
  space:process.env.NEXT_PUBLIC_HF_ART_SPACE||'Reubencf/Kiku-Art',
  origin:process.env.NEXT_PUBLIC_HF_ART_ORIGIN||'https://reubencf-kiku-art.hf.space'};
-export const engineOf=(model:Model)=>model==='ace15'?ACE15:model==='yue2'?YUE2:ENGINE;
-
 /** Resolve a Gradio file payload, refusing anything not served by that Space. */
 export function asFile(engine:Engine,value:unknown):Download|undefined{
  if(!value||typeof value!=='object')return;
@@ -44,11 +30,7 @@ export function asFile(engine:Engine,value:unknown):Download|undefined{
  return {url,name:data.orig_name||data.path?.split('/').pop()||'download'};
 }
 
-/**
- * Friendly text for the failures users actually hit on the Hugging Face Spaces,
- * so the UI never shows a stack. Modal jobs never come through here: the server
- * route words their failures itself.
- */
+/** Friendly text for the failures users actually hit, so the UI never shows a stack. */
 export function explain(message:string){
  // Hugging Face's gateway answers some failures with a whole HTML error page.
  if(/<!doctype html|<html/i.test(message)){
@@ -77,14 +59,8 @@ export function num(input:Input,name:string,fallback:number,min:number,max:numbe
  const raw=field(input,name),value=raw===null||raw===undefined||raw===''?NaN:Number(raw);
  return Math.min(max,Math.max(min,Number.isFinite(value)?value:fallback));
 }
-/** Text from the request. A form posted to the server carries line breaks as CRLF; the engines get the line feeds that were typed. */
-export function text(input:Input,name:string){const value=field(input,name);return typeof value==='string'?value.replace(/\r\n?/g,'\n').trim():typeof value==='number'||typeof value==='boolean'?String(value):'';}
+export function text(input:Input,name:string){const value=field(input,name);return typeof value==='string'?value.trim():typeof value==='number'||typeof value==='boolean'?String(value):'';}
 export function seed(input:Input){return num(input,'seed',-1,-1,2**31-1);}
-/**
- * YuE2's sampling as the user set it. Temperature scales YuE2's own (1 keeps
- * them); guidance (CFG) above 1 follows the style more closely, but takes YuE2-Turbo
- * off its fast vLLM path, so it runs about twice as long. The engine clamps both too.
- */
 export type Controls={temperature:number;cfg:number};
 export const DEFAULT_CONTROLS:Controls={temperature:1,cfg:1};
 const controls=(input:Input)=>[num(input,'temperature',1,0.5,1.5),num(input,'cfg',1,1,2)];
@@ -120,94 +96,53 @@ export type Spec={
  endpoint:string|((model:Model)=>string);
  /** Models that can serve this job; the first is used when none is named. */
  models?:Model[];
- /**
-  * Jobs one engine serves whatever model is picked: SheetSage2, Demucs,
-  * HeartTranscriptor and the artwork writer on the Hugging Face engine, and
-  * ACE-Step 1.5's planner on Modal.
-  */
+ /** Jobs only the engine serves (SheetSage2, Demucs, HeartTranscriptor), whatever model is picked. */
  fixed?:Engine;
  /** Whether the job sends audio. Parts can be written from a prompt alone. */
  audio?:'required'|'optional'|'none';
  /** Seconds of audio the job accepts. */
  limits?:{min:number;max:number};
- /** Shown while a Hugging Face job waits in the ZeroGPU queue. Modal jobs report their own queue. */
+ /** Shown while the job waits in the ZeroGPU queue. */
  waiting?:string;
  /** Checks the request. The audio argument arrives once it is uploaded. */
  build:(input:Input,model:Model)=>{error:string}|{args:(audio:unknown)=>unknown[]};
  shape:(data:unknown[],file:Files,model:Model)=>unknown;
 };
-const VOICES=new Set(['sing','play']),HARMONY=new Set(['keep','free']);
-const PARTS=new Set(['drums','bass','keys','guitar','strings','synth','band']),MODES=new Set(['full','melody','off']);
-const audioOnly=(data:unknown[],file:Files)=>({status:String(data[0]??''),audio:file(data[1])});
-/** Restyle and rewrite on ACE-Step 1.5 also report whether the new music was locked to the source's beat. */
-const onBeat=(data:unknown[],file:Files)=>({...audioOnly(data,file),report:json(data[2])});
-/** Tempo, key and metre: planned by ACE-Step 1.5's planner, or measured from the audio when `measured`. `artwork` is a cover scene on older songs. */
-export type Meta={bpm?:number;keyscale?:string;timesignature?:string;language?:string;duration?:number;measured?:boolean;artwork?:string};
-/**
- * Tempo, key and metre for ACE-Step 1.5, as the JSON its endpoints take. Left
- * out, its DiT sees "bpm: N/A" and guesses; only values that were measured or
- * planned are sent, never the studio's defaults.
- */
-const meta=(input:Input)=>{
- try{const {bpm,keyscale,timesignature}=JSON.parse(text(input,'meta').slice(0,2000)||'{}') as Meta;return JSON.stringify({bpm,keyscale,timesignature});}
- catch{return '';}
-};
+const PARTS=new Set(['drums','bass','keys','guitar','strings','synth','band']);
 
-export const JOBS:Record<string,Spec>={
- /** Restyle a clip or selection, keeping its structure while the prompt changes its sound. */
- remix:{endpoint:'/remix',build(input){
-  const style=text(input,'style'),lyrics=text(input,'lyrics');
-  if(!style)return {error:'Describe the style to move towards.'};
-  if(tooLong(style,lyrics))return {error:tooLong(style,lyrics)};
-  // The engine's strength is how closely to keep the source; the studio asks how much to change.
-  // Rounded because 1-0.9 is 0.09999999999999998, which the engine's 0.1 minimum rejects.
-  const strength=Math.round((1-num(input,'change',0.5,0.1,0.9))*100)/100;
-  return {args:audio=>[audio,style,lyrics,strength,num(input,'steps',60,20,120),seed(input),meta(input)]};
- },shape:onBeat},
- /**
-  * Rewrite one stretch of audio in context. The studio sends the selection with
-  * some audio either side, so the new part joins what surrounds it. ACE-Step 1.5
-  * takes stretches of 3 to 90 seconds (the studio checks); ACE-Step 1 the rest.
-  */
- repaint:{endpoint:'/repaint',models:['ace15','ace1'],limits:{min:1,max:240},build(input,model){
-  const style=text(input,'style'),lyrics=text(input,'lyrics');
-  const start=num(input,'start',0,0,240),end=num(input,'end',0,0,240);
-  if(end-start<1)return {error:'Select at least one second to rewrite.'};
-  if(tooLong(style,lyrics))return {error:tooLong(style,lyrics)};
-  const args=(audio:unknown)=>[audio,style,lyrics,start,end,num(input,'variance',0.5,0.1,1),num(input,'steps',60,20,120),seed(input)];
-  return {args:model==='ace15'?audio=>[...args(audio),meta(input)]:args};
- },shape:onBeat},
- /** Continue a clip past its end. The result holds the original followed by the new music. */
- extend:{endpoint:'/extend',limits:{min:3,max:200},build(input){
-  const style=text(input,'style'),lyrics=text(input,'lyrics');
-  if(tooLong(style,lyrics))return {error:tooLong(style,lyrics)};
-  return {args:audio=>[audio,style,lyrics,num(input,'seconds',20,5,40),num(input,'steps',60,20,120),seed(input)]};
- },shape:audioOnly},
- /**
-  * Perform a stretch's tune in a new style with YuE2. SheetSage2 reads the
-  * melody, chords and bar lines (unless the studio sends an edited score) and
-  * the result is warped onto the recording's bars. Empty lyrics on a sung
-  * cover means the song's own words, which the engine transcribes.
-  */
- cover:{endpoint:'/restage',models:['yue2'],limits:{min:3,max:300},build(input){
-  const style=text(input,'style'),lyrics=text(input,'lyrics');
-  const voice=text(input,'voice')||'sing',harmony=text(input,'harmony')||'keep';
-  if(tooLong(style,lyrics))return {error:tooLong(style,lyrics)};
-  if(!VOICES.has(voice)||!HARMONY.has(harmony))return {error:'Choose how the melody is performed.'};
+function flash(kind:'cover'|'part'|'song'|'instrumental'|'plan'):Spec{
+ return {endpoint:'/flash',models:['flash'],audio:'none',waiting:'Waiting for ACE Music V1 Flash…',build(input){
   const score=scoreFields(input);
   if('error' in score)return score;
-  return {args:audio=>[audio,style,lyrics,voice,harmony,score.abc,score.clock,score.edits,seed(input),...controls(input)]};
- },shape:(data,file)=>({status:String(data[0]??''),audio:file(data[1]),abc:String(data[2]??''),
-  lyrics:String(data[3]??''),prompt:String(data[4]??''),report:json(data[5])}) as CoverResult},
- /** Write one instrument's part, following the project mix when one is attached. */
- part:{endpoint:'/part',audio:'optional',build(input){
-  const instrument=text(input,'instrument'),style=text(input,'style'),key=text(input,'key');
-  if(!PARTS.has(instrument))return {error:'Choose an instrument.'};
-  if(tooLong(style)||key.length>20)return {error:tooLong(style)||'Name the key like "A minor".'};
-  return {args:audio=>[audio,instrument,style,num(input,'bpm',0,0,300),key,num(input,'duration',30,5,240),
-   num(input,'strength',0.45,0.2,0.8),num(input,'steps',60,20,80),seed(input)]};
- },shape:(data,file)=>({status:String(data[0]??''),audio:file(data[1]),prompt:typeof data[2]==='string'?data[2]:'',
-  analysis:json(data[3])}) as PartResult},
+  const instrumental=kind==='instrumental'||kind==='part'||kind==='cover'&&text(input,'voice')==='play'||kind==='plan'&&text(input,'instrumental')==='true';
+  const lyrics=instrumental?'':text(input,'lyrics');
+  let style=text(input,'style');
+  if(kind==='part'){
+   const part=text(input,'instrument');
+   if(!PARTS.has(part))return {error:'Choose an instrument.'};
+   style='Feature '+part+'. '+style;
+  }
+  if(!style)return {error:'Describe the music first.'};
+  if(kind==='cover'&&!score.abc)return {error:'Transcribe the recording before making a cover.'};
+  if(!instrumental&&!lyrics)return {error:'Add lyrics or choose an instrumental.'};
+  if(style.length>2000||style.length+lyrics.length>4096)return {error:'Shorten the description and lyrics to 4096 characters combined.'};
+  const [temperature,cfg]=controls(input);
+  const duration=num(input,'duration',kind==='song'||kind==='plan'?-1:60,-1,600);
+  const payload={kind,style,lyrics,instrumental,abc:score.abc,edits:score.edits?JSON.parse(score.edits):{},
+   harmony:text(input,'harmony')||'keep',seed:seed(input),duration:duration>0?duration:null,temperature,cfg};
+  return {args:()=>[JSON.stringify(payload)]};
+ },shape:(data,file)=>{
+  const result=json(data[1]),audio=file(data[0]);
+  if(!result||(kind==='plan'?!result.abc:!audio))return null;
+  return {...result,audio};
+ }};
+}
+
+/** Tempo, key and metre: planned by the writer, or measured from the audio when `measured`. */
+export type Meta={bpm?:number;keyscale?:string;timesignature?:string;language?:string;duration?:number;measured?:boolean;artwork?:string};
+
+export const JOBS:Record<string,Spec>={
+ cover:flash('cover'),part:flash('part'),song:flash('song'),instrumental:flash('instrumental'),plan:flash('plan'),
  /** Separate a clip into vocals, drums, bass and everything else. */
  split:{endpoint:'/split',fixed:ENGINE,limits:{min:3,max:360},build:()=>({args:audio=>[audio]}),
   shape:(data,file)=>({status:String(data[0]??''),vocals:file(data[1]),drums:file(data[2]),bass:file(data[3]),other:file(data[4])}) as StemsResult},
@@ -225,58 +160,24 @@ export const JOBS:Record<string,Spec>={
    return {abc:data[5],status:String(data[0]),downloads:Array.isArray(data[4])?data[4].map(file).filter((d):d is Download=>!!d):[],
     pdf:file(data[2])?.url,audio:file(data[3])?.url,timing:timing(data[6])} as ScoreResult;
   }},
- /** A full song with vocals from a style prompt and lyrics, sung by YuE2-Turbo or ACE-Step 1.5. */
- song:{endpoint:'/song',models:['yue2','ace15'],audio:'none',build(input,model){
-  const style=text(input,'style'),lyrics=text(input,'lyrics');let abc=text(input,'abc');
-  const cot=MODES.has(text(input,'cot'))?text(input,'cot'):'full';
-  if(!style)return {error:'Describe the style you want.'};
-  if(!lyrics)return {error:'Add lyrics. Mark sections with [verse] and [chorus].'};
-  if(style.length>2000||lyrics.length>8000||abc.length>60000)return {error:'That is longer than the engine accepts. Shorten it and try again.'};
-  if(cot==='melody'&&!abc)return {error:'Melody planning needs a score. Transcribe a recording first.'};
-  if(abc){try{abc=writeScore(readScore(abc));}catch(e){return {error:(e as Error).message};}}
-  if(model==='ace15'){
-   if(abc)return {error:'Edited scores are rendered by YuE2. Choose YuE2 to use this score.'};
-   // -1 lets ACE-Step's language model choose a length that fits the lyrics.
-   return {args:()=>[style,lyrics,num(input,'duration',-1,-1,600),seed(input),meta(input)]};
-  }
-  return {args:()=>[style,lyrics,cot,seed(input),abc,...controls(input)]};
- },shape:(data,file,model)=>model==='ace15'?{status:String(data[0]??''),audio:file(data[1]),abc:''} as SongResult
-  :{status:String(data[0]??''),audio:file(data[1]),artifacts:file(data[2]),abc:typeof data[3]==='string'?data[3]:'',
-   seed:Number(data[4]),report:json(data[5])} as SongResult},
- /** A backing track or instrumental from a style prompt with ACE-Step 1.5, or YuE2 playing a score. */
- instrumental:{endpoint:model=>model==='yue2'?'/score_instrumental':'/instrumental',models:['yue2','ace15'],audio:'none',build(input,model){
-  const style=text(input,'style'),lyrics=text(input,'lyrics');let abc=text(input,'abc');
-  if(!style)return {error:'Describe the music you want.'};
-  if(style.length>2000||lyrics.length>8000||abc.length>200000)return {error:'That is longer than the engine accepts.'};
-  const duration=num(input,'duration',60,10,240);
-  if(model==='yue2'){
-   if(abc){try{abc=writeScore(readScore(abc));}catch(e){return {error:(e as Error).message};}}
-   return {args:()=>[style,abc,duration,seed(input),...controls(input)]};
-  }
-  if(abc)return {error:'Edited scores are rendered by YuE2. Choose YuE2 to use this score.'};
-  return {args:()=>[style,lyrics,duration,num(input,'steps',60,20,120),num(input,'guidance',15,3,25),seed(input)]};
- },shape:(data,file,model)=>model==='yue2'?{status:String(data[0]??''),audio:file(data[1]),abc:String(data[2]??''),seed:Number(data[3]),report:json(data[4])}
-  :{status:String(data[0]??''),audio:file(data[1]),abc:''}},
  /**
-  * Expand a short description into a full style prompt with ACE-Step 1.5's
-  * planner (its 5 Hz language model). Restyle and rewrite skip that model, so
-  * this is the only way their prompt gets fleshed out. With audio, it also reads
-  * the selection's tempo, key and metre.
+  * Expand a short description into a full style prompt with the engine's writer
+  * (Qwen3-4B). With audio, it also measures the selection's tempo and key.
   */
- enhance:{endpoint:'/enhance',fixed:ACE15,audio:'optional',limits:{min:3,max:240},build(input){
+ enhance:{endpoint:'/enhance',fixed:ENGINE,audio:'optional',limits:{min:3,max:240},build(input){
   const caption=text(input,'caption'),lyrics=text(input,'lyrics');
   if(!caption)return {error:'Describe the sound first, then enhance it.'};
   if(tooLong(caption,lyrics))return {error:tooLong(caption,lyrics)};
   return {args:audio=>[audio,caption,lyrics]};
  },shape:data=>({status:String(data[0]??''),caption:String(data[1]??''),meta:(json(data[2])||{}) as Meta})},
- /** Simple mode: ACE-Step 1.5's planner writes a style, lyrics, tempo, key and length from a one-line idea. */
- sample:{endpoint:'/sample',fixed:ACE15,audio:'none',build(input){
+ /** Simple mode: the engine's writer (Qwen3-4B) writes a style, lyrics, tempo and key from a one-line idea. */
+ sample:{endpoint:'/sample',fixed:ENGINE,audio:'none',build(input){
   const query=text(input,'query');
   if(!query)return {error:'Describe the song you want.'};
   if(query.length>512)return {error:'Keep the idea under 500 characters.'};
   return {args:()=>[query,text(input,'instrumental')==='true',text(input,'language')]};
  },shape:data=>({status:String(data[0]??''),caption:String(data[1]??''),lyrics:String(data[2]??''),meta:(json(data[3])||{}) as Meta})},
- /** Read a song for a scene to paint, with the Hugging Face engine's writer (Qwen3-4B), separately from audio generation. */
+ /** Interpret song context using the existing writer, separately from audio generation. */
  artwork:{endpoint:'/artwork',fixed:ENGINE,audio:'none',waiting:'Waiting to read the song for its cover…',build(input){
   const title=text(input,'title'),style=text(input,'style'),lyrics=text(input,'lyrics'),idea=text(input,'idea');
   if(!style||title.length>80||tooLong(style,lyrics)||idea.length>512)return {error:'Describe the song within the artwork limits.'};
@@ -289,24 +190,13 @@ export const JOBS:Record<string,Spec>={
   if(title.length>80||style.length>2000)return {error:'That title or style is too long for a cover.'};
   return {args:()=>[title,style,seed(input)]};
  },shape:(data,file)=>({image:file(data[0]),seed:data[1]!=null&&Number.isFinite(Number(data[1]))?Number(data[1]):undefined})},
- /** YuE2 drafts a score from a prompt and lyrics, for the user to edit before it is performed. */
- plan:{endpoint:'/plan_score',models:['yue2'],audio:'none',build(input){
-  const style=text(input,'style'),lyrics=text(input,'lyrics'),instrumental=input instanceof FormData?text(input,'instrumental')==='true':!!input.instrumental;
-  if(!style||style.length>2000||lyrics.length>8000||!instrumental&&!lyrics)
-   return {error:!style?'Describe the style first.':!instrumental&&!lyrics?'Add lyrics before planning a song.':'Shorten the prompt or lyrics.'};
-  return {args:()=>[style,lyrics,seed(input),instrumental,...controls(input)]};
- },shape:data=>({status:String(data[0]??''),abc:String(data[1]??''),report:json(data[2])})},
 };
 export type Job=keyof typeof JOBS;
 
-/** Jobs that name no models edit or write audio directly, which is ACE-Step 1.5's work. */
-const EDITS:Model[]=['ace15'];
-/** The engine and model a request runs on, refusing a model that cannot do the job rather than quietly running another. */
+/** The Space and model a request runs on, refusing a model that cannot do the job rather than quietly running another. */
 export function route(spec:Spec,input:Input):{engine:Engine;model:Model}|{error:string}{
- // A fixed job has one engine and no choice of model; its build and shape ignore the model.
- if(spec.fixed)return {engine:spec.fixed,model:EDITS[0]};
- const allowed=spec.models||EDITS,named=field(input,'model');
- const model=(named?modelOf(named):null)??allowed[0];
- if(!allowed.includes(model))return {error:`${modelLabel(model)} cannot do this. Choose ${allowed.map(modelLabel).join(' or ')}.`};
- return {engine:engineOf(model),model};
+ if(spec.fixed)return {engine:spec.fixed,model:'flash'};
+ const named=field(input,'model');
+ if(named&&!modelOf(named))return {error:'This model is no longer available. Choose ACE Music V1 Flash.'};
+ return {engine:FLASH,model:'flash'};
 }

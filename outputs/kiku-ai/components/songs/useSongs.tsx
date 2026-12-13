@@ -15,17 +15,17 @@ import type {User} from '@/components/shell/session';
 export type Item=Song&{local?:Blob;localCover?:Blob;saved:boolean};
 /** A song being made: drives a progress row like the studio's job lanes. */
 export type Making={id:string;title:string;status:string;began:number;running:number|null;progress:number|null;etaAt:number|null;queue:number|null;error?:string};
-/** `controls` is YuE2-Turbo's temperature and guidance, for the songs it sings. */
+/** `controls` is Flash's temperature and guidance, for the songs it sings. */
 export type Request={controls?:Controls}&(
  |{mode:'simple';idea:string;instrumental:boolean;model?:Model}
  |{mode:'custom';caption:string;lyrics:string;instrumental:boolean;model:Model;duration:number|null;meta?:Meta}
  /**
-  * A YuE2 cover of an uploaded song: its tune in a new style. `audio` is the song as WAV;
+  * A Flash cover of an uploaded song: its tune in a new style. `audio` is the song as WAV;
   * empty lyrics mean the song's own words, which the engine transcribes. Playing (not
   * singing) the melody makes an instrumental.
   */
  |{mode:'cover';title:string;audio:Blob;style:string;lyrics:string;instrumental:boolean;harmony?:'keep'|'free'});
-/** The caption and lyrics a song is sung from: written by ACE-Step 1.5's planner in simple mode, or the user's own. */
+/** The caption and lyrics a song is sung from: written by the writer in simple mode, or the user's own. */
 type Idea={caption:string;lyrics:string;meta?:Meta;model:Model;duration:number|null};
 /**
  * What this browser keeps (lib/local) so a refresh loses nothing: a song being
@@ -43,25 +43,6 @@ export function titleFrom(text:string){
  const words=text.split(/[,.;:\n]/)[0].trim().split(/\s+/).filter(Boolean).slice(0,6).join(' ');
  return titleCase(words||'Untitled song').slice(0,60);
 }
-/**
- * Lyrics from ACE-Step 1.5's planner, as YuE2 takes them. The planner numbers and
- * capitalises its section tags ([Verse 1], [Instrumental]); YuE2's are lower-case
- * and unnumbered, alone on their lines with a blank line between sections. The
- * same rule as tidy_lyrics in the engine's writer.py.
- */
-export function yue2Lyrics(text:string){
- const names:Record<string,string>={instrumental:'inst',prechorus:'pre-chorus',hook:'chorus'},out:string[]=[];
- for(const raw of text.replace(/\r/g,'').split('\n')){
-  const line=raw.trim(),tag=/^\[\s*([A-Za-z -]+?)\s*\d*\s*\]$/.exec(line);
-  if(tag){
-   const name=tag[1].toLowerCase().replace(/ /g,'-');
-   if(out.length&&out.at(-1)!=='')out.push('');
-   out.push(`[${names[name]??name}]`);
-  }else if(line)out.push(line);
-  else if(out.length&&out.at(-1)!=='')out.push('');
- }
- return out.join('\n').trim();
-}
 async function decode(data:ArrayBuffer){return new OfflineAudioContext(2,1,48000).decodeAudioData(data);}
 const keepLocally=(record:Kept)=>put('songs',record).catch(()=>{});
 
@@ -71,9 +52,9 @@ export const creatorOf=(user:User):Creator=>({handle:user.provider==='supabase'?
 
 /**
  * The user's songs: what is in their library plus what this page made, and the
- * songs being made. Simple mode lets ACE-Step 1.5's planner write the caption
+ * songs being made. Simple mode lets the writer write the caption
  * and lyrics first (its "sample" step), then the chosen model sings them; custom
- * mode sends the user's own; cover mode has YuE2 perform an uploaded song's tune.
+ * mode sends the user's own; cover mode has Flash perform an uploaded song's tune.
  */
 function useSongStore(user:User){
  const storage=user.storage,creator=useRef(creatorOf(user));creator.current=creatorOf(user);
@@ -146,9 +127,9 @@ function useSongStore(user:User){
    let idea:Idea,instrumental:boolean,result:SongResult|CoverResult;
    if(request.mode==='cover'){
     // The tune and, unless lyrics were given, the words come from the uploaded song.
-    idea={caption:request.style,lyrics:'',model:'yue2',duration:null};instrumental=request.instrumental;
+    idea={caption:request.style,lyrics:'',model:'flash',duration:null};instrumental=request.instrumental;
     const form=new FormData();form.append('audio',new File([request.audio],'song.wav',{type:'audio/wav'}));
-    const fields={style:request.style,lyrics:instrumental?'':request.lyrics,voice:instrumental?'play':'sing',harmony:request.harmony??'keep',model:'yue2',seed:'-1',
+    const fields={style:request.style,lyrics:instrumental?'':request.lyrics,voice:instrumental?'play':'sing',harmony:request.harmony??'keep',model:'flash',seed:'-1',
      temperature:String(request.controls?.temperature??1),cfg:String(request.controls?.cfg??1)};
     for(const [key,value] of Object.entries(fields))form.append(key,value);
     const cover=record.server?await resumeJob<CoverResult>(record.server,call):await runJob<CoverResult>('cover',form,call);
@@ -158,14 +139,14 @@ function useSongStore(user:User){
      status('Writing the lyrics and style…');
      const sample=record.server?await resumeJob<{caption:string;lyrics:string;meta:Meta}>(record.server,call)
       :await runJob<{caption:string;lyrics:string;meta:Meta}>('sample',{query:request.idea,instrumental:String(request.instrumental)},call);
-     const model=request.model??'yue2';
-     idea={caption:sample.caption,lyrics:request.instrumental?'':model==='yue2'?yue2Lyrics(sample.lyrics):sample.lyrics,meta:sample.meta,model,duration:sample.meta.duration??null};
+     const model=request.model??'flash';
+     idea={caption:sample.caption,lyrics:request.instrumental?'':sample.lyrics,meta:sample.meta,model,duration:sample.meta.duration??null};
      remember({step:'song',server:undefined,idea});resumable.current.delete(id);
      // The sung part starts its own clock: writing the idea is a separate GPU call.
      setMaking(list=>list.map(m=>m.id===id?{...m,running:null,progress:null,etaAt:null}:m));
     }else idea=record.idea??(request.mode==='custom'
      ?{caption:request.caption,lyrics:request.instrumental?'':request.lyrics,meta:request.meta,model:request.model,duration:request.duration}
-     :{caption:request.idea,lyrics:'',model:request.model??'yue2',duration:null});
+     :{caption:request.idea,lyrics:'',model:request.model??'flash',duration:null});
     const {caption,lyrics,meta,model,duration}=idea;
     instrumental=request.instrumental||!lyrics.trim();
     const rendering=record.server?resumeJob<SongResult>(record.server,call):instrumental

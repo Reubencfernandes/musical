@@ -12,37 +12,24 @@ import 'kiku_server.dart';
 
 /// The generation models the app offers, as in the web studio.
 enum Model {
-  ace15('ACE-Step 1.5', 'Generates songs, instrumentals and parts, and edits audio directly.'),
-  yue2('YuE2', 'Strong vocals and melody. Plans and performs scores, and makes covers.'),
-  ace1('ACE-Step 1', 'The original engine, on your Hugging Face GPU allowance.');
+  flash('ACE Music V1 Flash', 'Songs, instrumentals and score-based covers.');
 
   const Model(this.label, this.blurb);
   final String label, blurb;
 
   /// Runs on Kiku's private Modal GPUs rather than the user's ZeroGPU allowance.
-  bool get modal => this != Model.ace1;
+  bool get modal => true;
 }
 
 /// Which models can do each studio task.
-const supports = <String, List<Model>>{
-  'restyle': [Model.ace15, Model.ace1],
-  'rewrite': [Model.ace15, Model.ace1],
-  'extend': [Model.ace15, Model.ace1],
-  'part': [Model.ace15, Model.ace1],
-  'instrumental': [Model.ace15, Model.yue2, Model.ace1],
-  'song': [Model.ace15, Model.yue2],
-  'cover': [Model.yue2],
+final supports = <String, List<Model>>{
+  for (final task in ['part','instrumental','song','cover']) task: [Model.flash],
 };
 
-/// How each job runs: the web app's lib/jobs.ts, trimmed to what the app needs.
-/// Jobs on ACE-Step 1.5 or YuE2 go to Kiku's server, which builds the
-/// endpoint's arguments itself; jobs on the Hugging Face engine (SheetSage2,
-/// Demucs, Whisper and ACE-Step 1) are built here.
 class _Spec {
-  const _Spec({this.models, this.fixed, this.audio = true, this.min = 3, this.max = 240, this.waiting});
-  final List<Model>? models;
+  const _Spec({this.fixed, this.audio = true, this.min = 3, this.max = 240, this.waiting});
 
-  /// 'engine' for jobs only the Hugging Face engine serves, 'modal' for ACE-Step 1.5's helpers.
+  /// Analysis and writing run on the Hugging Face engine.
   final String? fixed;
   final bool audio;
   final double min, max;
@@ -50,19 +37,16 @@ class _Spec {
 }
 
 const _specs = <String, _Spec>{
-  'remix': _Spec(),
-  'repaint': _Spec(min: 1),
-  'extend': _Spec(max: 200),
-  'cover': _Spec(models: [Model.yue2], max: 300, waiting: 'Waiting for a GPU. Covers are queued one at a time…'),
-  'part': _Spec(audio: false, waiting: 'Waiting for a GPU. Parts are queued one at a time…'),
+  'cover': _Spec(max: 300),
+  'part': _Spec(audio: false),
   'split': _Spec(fixed: 'engine', max: 360),
   'score': _Spec(fixed: 'engine', max: 300, waiting: 'Waiting for a GPU to read the score…'),
   'lyrics': _Spec(fixed: 'engine', max: 300, waiting: 'Waiting for a GPU to listen to the words…'),
   'transcribe': _Spec(fixed: 'engine', min: 5, max: 600, waiting: 'Waiting for a GPU to write your score…'),
-  'song': _Spec(models: [Model.yue2, Model.ace15], audio: false, waiting: 'Waiting for a GPU. Songs are queued one at a time…'),
-  'instrumental': _Spec(models: [Model.ace15, Model.yue2, Model.ace1], audio: false),
-  'enhance': _Spec(fixed: 'modal', audio: false),
-  'sample': _Spec(fixed: 'modal', audio: false),
+  'song': _Spec(audio: false),
+  'instrumental': _Spec(audio: false),
+  'enhance': _Spec(fixed: 'engine', audio: false),
+  'sample': _Spec(fixed: 'engine', audio: false),
 };
 
 num _num(Map<String, Object?> input, String name, num fallback, num min, num max) {
@@ -89,6 +73,22 @@ class Engine {
 
   KikuServer get _server => KikuServer(settings.appOrigin, auth.token);
 
+  Future<List<dynamic>> noteTimes(Map<String, dynamic> score, CancelToken cancel) async {
+    final client = http.Client();
+    cancel.onCancel(client.close);
+    try {
+      final summary = score['summary'] as Map?;
+      final response = await client.post(Uri.parse('${settings.appOrigin}/api/score-notes'),
+        headers: {'Authorization': 'Bearer ${auth.token}', 'Content-Type': 'application/json'},
+        body: jsonEncode({'abc': score['abc'], 'clock': summary?['clock'], 'beats': summary?['beats']}));
+      cancel.check();
+      if (response.statusCode != 200) throw const KikuException('Could not time the score. Check the studio server.');
+      return jsonDecode(response.body) as List<dynamic>;
+    } finally {
+      client.close();
+    }
+  }
+
   /// Runs [job] with [input] (and [audio], a WAV, when the job takes audio) and
   /// returns its result: the same shape the web app's jobs return, with files
   /// as [Download]s.
@@ -103,7 +103,7 @@ class Engine {
   }) async {
     final spec = _specs[job];
     if (spec == null) throw ArgumentError('Unknown job $job');
-    final allowed = spec.models ?? const [Model.ace15, Model.ace1];
+    const allowed = [Model.flash];
     final chosen = spec.fixed != null ? null : (model ?? allowed.first);
     if (chosen != null && !allowed.contains(chosen)) {
       throw KikuException('${chosen.label} cannot do this. Choose ${allowed.map((m) => m.label).join(' or ')}.');
@@ -115,6 +115,13 @@ class Engine {
       final modal = spec.fixed == 'modal' || (chosen != null && chosen.modal);
       final Map<String, dynamic> result;
       if (modal) {
+        if (audio != null && (job == 'cover' || job == 'part')) {
+          final words = job == 'cover' && input['voice'] == 'sing' && _text(input, 'lyrics').isEmpty;
+          final score = await run('score', {'words': words}, audio: audio, cancel: cancel, status: status);
+          if (_text(score, 'abc').isEmpty) throw const KikuException('No score was detected.');
+          input = {...input, 'abc': score['abc'], if (words) 'lyrics': (score['summary'] as Map?)?['lyrics'] ?? ''};
+          audio = null;
+        }
         final fields = <String, String>{
           for (final entry in input.entries)
             if (entry.value != null) entry.key: entry.value is String ? entry.value as String : jsonEncodeIfNeeded(entry.value),
@@ -160,21 +167,11 @@ class Engine {
 
   /// The endpoint's arguments for jobs the Hugging Face engine runs.
   List<dynamic> _args(String job, Map<String, Object?> input, Map<String, dynamic>? audio) {
-    final style = _text(input, 'style'), lyrics = _text(input, 'lyrics');
-    final steps = _num(input, 'steps', 60, 20, 120), seed = _num(input, 'seed', -1, -1, 2147483647);
     switch (job) {
-      case 'remix':
-        // The engine's strength is how closely to keep the source; the app asks how much to change.
-        final strength = ((1 - _num(input, 'change', 0.5, 0.1, 0.9)) * 100).round() / 100;
-        return [audio, style, lyrics, strength, steps, seed];
-      case 'repaint':
-        return [audio, style, lyrics, _num(input, 'start', 0, 0, 240), _num(input, 'end', 0, 0, 240), _num(input, 'variance', 0.5, 0.1, 1), steps, seed];
-      case 'extend':
-        return [audio, style, lyrics, _num(input, 'seconds', 20, 5, 40), steps, seed];
-      case 'part':
-        return [audio, _text(input, 'instrument'), style, _num(input, 'bpm', 0, 0, 300), _text(input, 'key'), _num(input, 'duration', 30, 5, 240), _num(input, 'strength', 0.45, 0.2, 0.8), steps, seed];
-      case 'instrumental':
-        return [style, lyrics, _num(input, 'duration', 60, 10, 240), steps, _num(input, 'guidance', 15, 3, 25), seed];
+      case 'enhance':
+        return [null, _text(input, 'caption'), _text(input, 'lyrics')];
+      case 'sample':
+        return [_text(input, 'query'), _text(input, 'instrumental') == 'true', _text(input, 'language')];
       case 'split':
       case 'lyrics':
         return [audio];
@@ -190,13 +187,10 @@ class Engine {
     Object? at(int i) => i < data.length ? data[i] : null;
     final status = (at(0) ?? '').toString();
     switch (job) {
-      case 'remix':
-      case 'repaint':
-      case 'extend':
-      case 'instrumental':
-        return {'status': status, 'audio': file(at(1)), 'abc': ''};
-      case 'part':
-        return {'status': status, 'audio': file(at(1)), 'prompt': at(2) is String ? at(2) : '', 'analysis': _json(at(3))};
+      case 'enhance':
+        return {'status': status, 'caption': at(1), 'meta': _json(at(2))};
+      case 'sample':
+        return {'status': status, 'caption': at(1), 'lyrics': at(2), 'meta': _json(at(3))};
       case 'split':
         return {'status': status, 'vocals': file(at(1)), 'drums': file(at(2)), 'bass': file(at(3)), 'other': file(at(4))};
       case 'score':

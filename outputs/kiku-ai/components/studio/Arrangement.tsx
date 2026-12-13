@@ -419,7 +419,7 @@ useEffect(()=>{
        className={'clip'+(chosen?' chosen':'')+(clip.muted?' muted':heard(project,track)?'':' silent')}
        style={{left:clip.start*zoom,top:row*LANE+2,width:w,height:LANE-4,['--clip' as string]:track.color}}>
        <div className="clip-head">{clip.name}</div>
-       <Waveform buffer={buffers.get(clip.buffer)} offset={clip.offset} duration={clip.duration}
+       <Waveform score={clip.generation?.model==='SheetSage2'?clip.score:undefined} buffer={buffers.get(clip.buffer)} offset={clip.offset} duration={clip.duration}
         width={w} height={LANE-4} color="#111f19" viewStart={window.start} viewWidth={window.width}/>
        {tool==='pointer'&&<><i className="clip-edge" data-edge="left"/><i className="clip-edge right" data-edge="right"/></>}
       </div>;

@@ -283,7 +283,7 @@ class _Empty extends StatelessWidget {
         Text('Start with a sound', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 8),
         Text(
-          'Record or import a take, then restyle it, rewrite part of it, cover it with YuE2, split it into stems, or build a band around it.',
+          'Record or import a take, then transcribe it, cover it with ACE Music V1 Flash, split it into stems, or build a band around it.',
           style: TextStyle(color: colors.muted, height: 1.55),
         ),
         const SizedBox(height: 22),
@@ -966,9 +966,7 @@ class _ActionBar extends StatelessWidget {
     );
     final actions = selected
         ? [
-            chip(Icons.palette_outlined, 'Restyle', () => onAi(AiAction.restyle)),
-            chip(Icons.edit_note_rounded, 'Rewrite', () => onAi(AiAction.rewrite)),
-            chip(Icons.east_rounded, 'Extend', () => onAi(AiAction.extend)),
+            chip(Icons.library_music_outlined, 'Transcribe', () => _guard(context, studio.transcribe)),
             chip(Icons.mic_external_on_outlined, 'Cover', () => onAi(AiAction.cover)),
             chip(Icons.call_split_rounded, 'Stems', () => _guard(context, studio.stems)),
             chip(Icons.lyrics_outlined, 'Lyrics', () => _guard(context, () => studio.words((text) => _showLyrics(context, text)))),

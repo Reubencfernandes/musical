@@ -1,5 +1,7 @@
 # Kiku music generation on Modal
 
+The active clients now use [ACE Music V1 Flash](FLASH.md). The earlier deployment instructions below describe the legacy workers.
+
 Kiku AI's two music models run here, each as its own private Modal app on one L40S
 that scales to zero. The web app (`../kiku-ai`) and the Flutter app send every
 ACE-Step 1.5 and YuE2-Turbo job to the web app's authenticated `/api/modal/jobs`
