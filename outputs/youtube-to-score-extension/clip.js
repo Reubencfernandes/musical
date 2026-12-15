@@ -7,7 +7,6 @@ import {scorePdf} from './pdf.js';
 import {SheetPlayer, performance as perform} from './playback.js';
 import {animatePerformer} from './dots.js';
 import {songInfo} from './title.js';
-import {renderLetters, lettersText} from './letters.js';
 import {spaceToken} from './hf-auth.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,8 +33,6 @@ let drawn = null;
 let drawToken = 0;
 let highlighter = null;
 let xmlUrl = '';
-let textUrl = '';
-let litNote = null;
 let printed = false;
 let saveTimer = 0;
 let drawTimer = 0;
@@ -281,18 +278,11 @@ function syncControls(arranged) {
   $('sheet-title').value = sheet.title;
   $('sheet-artist').value = sheet.artist;
   const layout = arranged ? arranged.layout : sheet.layout;
-  const letters = sheet.notation === 'letters';
-  for (const button of document.querySelectorAll('[data-notation]')) button.setAttribute('aria-checked', String(button.dataset.notation === sheet.notation));
   for (const button of document.querySelectorAll('[data-layout]')) {
     button.setAttribute('aria-checked', String(button.dataset.layout === layout));
-    // Letters spell out the tune only, so the staff layout does not apply to them.
-    button.disabled = letters || (button.dataset.layout === 'piano' && arranged ? !arranged.hasChords : false);
-    button.title = letters ? 'Letters show the tune and its chords; switch to Sheet music for a layout.'
-      : button.disabled ? 'SheetSage2 found no chords to write a left hand from.' : '';
+    button.disabled = button.dataset.layout === 'piano' && arranged ? !arranged.hasChords : false;
+    button.title = button.disabled ? 'SheetSage2 found no chords to write a left hand from.' : '';
   }
-  $('sheet-hand').value = sheet.hand;
-  $('sheet-hand').disabled = letters || layout !== 'piano';
-  $('download-pdf').classList.toggle('hidden', letters);
   if (arranged) $('key-name').value = keyLabel(arranged.key.name, sheet.transpose);
   $('key-down').disabled = sheet.transpose <= -6;
   $('key-up').disabled = sheet.transpose >= 6;
@@ -300,11 +290,9 @@ function syncControls(arranged) {
   $('sheet').style.setProperty('--zoom', sheet.zoom);
   $('track-title').textContent = sheet.title || 'Score';
   heading();
-  $('sheet-note').textContent = letters
-    ? 'Letters: the tune SheetSage2 heard as note names, with its chords above. Click a bar to play from there; Print makes a paper copy.'
-    : layout === 'lead'
+  $('sheet-note').textContent = layout === 'lead'
     ? 'Lead sheet: the tune SheetSage2 heard, with its chord symbols. Click a bar to play from there.'
-    : 'Piano: the tune SheetSage2 heard, over a left hand written from its chords. Click a bar to play from there.';
+    : 'Piano: the tune SheetSage2 heard, over its chords voiced as SheetSage2 plays them. Click a bar to play from there.';
 }
 
 /** The page heading: the song's title and artist, or the video title before there is a sheet. */
@@ -377,10 +365,13 @@ async function setupSheet(result) {
   if (token !== drawToken) return;
   timing = {pickup: pickup ?? pickupUnits(report.diagnostics, native.grid), downbeats, duration: report.duration_seconds || clip.seconds};
   const guess = songInfo(clip.title, clip.channel);
-  // New sheets show the music the way the reader last chose.
-  const {notation} = await chrome.storage.local.get('notation');
+  // Letter names under the notes are off until the reader ticks them, then stay the way they last chose.
+  const {names} = await chrome.storage.local.get('names');
   if (token !== drawToken) return;
-  sheet = {title: guess.title, artist: guess.artist, layout: 'piano', hand: 'pattern', transpose: 0, zoom: 1, speed: 1, notation: notation || 'staff', ...clip.sheet};
+  $('names').checked = names === true;
+  sheet = {title: guess.title, artist: guess.artist, layout: 'piano', transpose: 0, zoom: 1, speed: 1, ...clip.sheet};
+  // Sheets saved before the letters moved under the notes remember a Sheet music / Letters switch that is gone.
+  delete sheet.notation;
   $('speed').value = String(sheet.speed);
   syncControls(null);
   await drawSheet();
@@ -392,40 +383,32 @@ async function drawSheet() {
   const container = $('sheet');
   container.setAttribute('aria-busy', 'true');
   try {
-    const arranged = arrange(native, {layout: sheet.layout, accompaniment: sheet.hand, transpose: sheet.transpose, pickup: timing.pickup});
+    const arranged = arrange(native, {layout: sheet.layout, transpose: sheet.transpose, pickup: timing.pickup});
     const header = {title: sheet.title.trim() || 'Untitled', composer: sheet.artist.trim(), credit: CREDIT};
-    const xml = toMusicXML(arranged, {title: header.title, composer: header.composer, arranger: CREDIT});
-    const letters = sheet.notation === 'letters';
-    const svgs = letters ? null : await engrave(xml, header);
+    const meta = {title: header.title, composer: header.composer, arranger: CREDIT};
+    // The MusicXML download is the plain score; the pages on screen, in print and in the PDF carry the letter names.
+    const xml = toMusicXML(arranged, meta);
+    const svgs = await engrave($('names').checked ? toMusicXML(arranged, {...meta, names: true}) : xml, header);
     if (token !== drawToken) return;
     highlighter?.destroy();
-    litNote = null;
     litStaff = [];
-    const words = {...header, note: AI_NOTE};
-    if (letters) container.replaceChildren(renderLetters(arranged, words));
-    else {
-      container.replaceChildren(...svgs.map((svg, i) => {
-        const page = document.createElement('div');
-        page.className = 'page';
-        // Verovio's SVG is built here from our own MusicXML, with every text escaped.
-        page.innerHTML = svg;
-        if (i) page.append(Object.assign(document.createElement('span'), {className: 'page-number', textContent: String(i + 1)}));
-        return page;
-      }));
-    }
-    highlighter = new Highlighter(container, {topInset: inPanel ? 170 : 140, selector: letters ? '.letter-bar' : 'svg g.measure'});
+    container.replaceChildren(...svgs.map((svg, i) => {
+      const page = document.createElement('div');
+      page.className = 'page';
+      // Verovio's SVG is built here from our own MusicXML, with every text escaped.
+      page.innerHTML = svg;
+      if (i) page.append(Object.assign(document.createElement('span'), {className: 'page-number', textContent: String(i + 1)}));
+      return page;
+    }));
+    highlighter = new Highlighter(container, {topInset: inPanel ? 170 : 140});
     highlighter.follow = $('follow').checked;
-    drawn = {svgs, xml, header, arranged, letters};
+    drawn = {svgs, xml, header, arranged};
     if (sync) await stopSync();
     await player.load(perform(arranged, sheet.speed));
     if (xmlUrl) URL.revokeObjectURL(xmlUrl);
     xmlUrl = URL.createObjectURL(new Blob([xml], {type: 'application/vnd.recordare.musicxml+xml'}));
     $('sheet-xml').href = xmlUrl;
     $('sheet-xml').download = `${safeName(header.title)}.musicxml`;
-    if (textUrl) URL.revokeObjectURL(textUrl);
-    textUrl = URL.createObjectURL(new Blob([lettersText(arranged, words)], {type: 'text/plain;charset=utf-8'}));
-    $('letters-txt').href = textUrl;
-    $('letters-txt').download = `${safeName(header.title)} (letter notes).txt`;
     syncControls(arranged);
     updateTransport();
     if (params.get('print') === '1' && !printed) {
@@ -481,10 +464,13 @@ function drawnNotes(i) {
 }
 
 let litStaff = [];
-/** On the sheet, lights in red every note sounding at `time` (in the performance) inside bar `index`, in both hands. */
-function lightStaff(index, time) {
+/**
+ * On the sheet, lights in red every note sounding at `time` (in the performance)
+ * inside bar `index`, in both hands, with the letter name under it.
+ */
+function lightNote(index, time) {
   let now = [];
-  const bar = drawn && !drawn.letters && index >= 0 ? player.piece?.bars[index] : null;
+  const bar = drawn && index >= 0 ? player.piece?.bars[index] : null;
   if (bar) {
     const unit = ((time - bar.start) / (bar.end - bar.start)) * drawn.arranged.measures[index].length;
     now = drawnNotes(index).filter((n) => !n.rest && unit >= n.at && unit < n.at + n.units).map((n) => n.el);
@@ -493,22 +479,6 @@ function lightStaff(index, time) {
   for (const el of litStaff) el.classList.remove('on');
   for (const el of now) el.classList.add('on');
   litStaff = now;
-}
-
-/** Lights what is sounding at `time` inside bar `index`: the notes on the sheet, or the note in letters. */
-function lightNote(index, time) {
-  lightStaff(index, time);
-  let note = null;
-  const bar = drawn?.letters && index >= 0 ? player.piece?.bars[index] : null;
-  if (bar) {
-    const unit = ((time - bar.start) / (bar.end - bar.start)) * drawn.arranged.measures[index].length;
-    note = [...(highlighter.measures[index]?.querySelectorAll('.ln:not(.rest)') ?? [])]
-      .find((n) => unit >= Number(n.dataset.at) && unit < Number(n.dataset.at) + Number(n.dataset.units)) ?? null;
-  }
-  if (note === litNote) return;
-  litNote?.classList.remove('on');
-  note?.classList.add('on');
-  litNote = note;
 }
 
 // One loop keeps the transport and the lit bar in step with the music.
@@ -879,15 +849,10 @@ for (const [id, field] of [['sheet-title', 'title'], ['sheet-artist', 'artist']]
     drawSoon();
   });
 }
-for (const button of document.querySelectorAll('[data-notation]')) {
-  button.addEventListener('click', () => {
-    if (!sheet || sheet.notation === button.dataset.notation) return;
-    sheet.notation = button.dataset.notation;
-    chrome.storage.local.set({notation: sheet.notation}).catch(() => {});
-    saveSoon();
-    drawSheet();
-  });
-}
+$('names').addEventListener('change', () => {
+  chrome.storage.local.set({names: $('names').checked}).catch(() => {});
+  drawSheet();
+});
 for (const button of document.querySelectorAll('[data-layout]')) {
   button.addEventListener('click', () => {
     if (!sheet || sheet.layout === button.dataset.layout) return;
@@ -896,11 +861,6 @@ for (const button of document.querySelectorAll('[data-layout]')) {
     drawSheet();
   });
 }
-$('sheet-hand').addEventListener('change', () => {
-  sheet.hand = $('sheet-hand').value;
-  saveSoon();
-  drawSheet();
-});
 for (const [id, step] of [['key-down', -1], ['key-up', 1]]) {
   $(id).addEventListener('click', () => {
     sheet.transpose = Math.max(-6, Math.min(6, sheet.transpose + step));
@@ -1001,11 +961,7 @@ addEventListener('click', (e) => {
 let titleBeforePrint = '';
 addEventListener('beforeprint', () => {
   if (!drawn) return;
-  if (drawn.letters) {
-    const copy = $('sheet').querySelector('.letters')?.cloneNode(true);
-    copy?.querySelectorAll('.now, .on').forEach((n) => n.classList.remove('now', 'on'));
-    $('print-root').replaceChildren(...(copy ? [copy] : []));
-  } else $('print-root').replaceChildren(...drawn.svgs.map((svg, i) => {
+  $('print-root').replaceChildren(...drawn.svgs.map((svg, i) => {
     const page = document.createElement('div');
     page.className = 'print-page';
     page.innerHTML = svg;

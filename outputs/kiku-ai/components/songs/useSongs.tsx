@@ -15,12 +15,12 @@ import type {User} from '@/components/shell/session';
 export type Item=Song&{local?:Blob;localCover?:Blob;saved:boolean};
 /** A song being made: drives a progress row like the studio's job lanes. */
 export type Making={id:string;title:string;status:string;began:number;running:number|null;progress:number|null;etaAt:number|null;queue:number|null;error?:string};
-/** `controls` is YuE2's temperature and guidance, when the user changed them. */
+/** `controls` is Flash's temperature and guidance, when the user changed them. */
 export type Request={controls?:Controls}&(
  |{mode:'simple';idea:string;instrumental:boolean;model?:Model}
  |{mode:'custom';caption:string;lyrics:string;instrumental:boolean;model:Model;duration:number|null;meta?:Meta}
  /**
-  * A YuE2 cover of an uploaded song: its tune in a new style. `audio` is the song as WAV;
+  * A Flash cover of an uploaded song: its tune in a new style. `audio` is the song as WAV;
   * empty lyrics mean the song's own words, which the engine transcribes. Playing (not
   * singing) the melody makes an instrumental.
   */
@@ -30,8 +30,8 @@ type Idea={caption:string;lyrics:string;meta?:Meta;model:Model;duration:number|n
 /**
  * What this browser keeps (lib/local) so a refresh loses nothing: a song being
  * made, at its step and with its Modal job's server ID once it has one, and a
- * finished song until it is in the library. A step without a server ID (ACE-Step
- * 1 runs in the page, so a refresh ends it) is simply run again.
+ * finished song until it is in the library. A step without a server ID (the writer
+ * runs in the page, so a refresh ends it) is simply run again.
  */
 type Kept=
  |{id:string;kind:'making';title:string;request:Request;began:number;step:'idea'|'song';server?:string;idea?:Idea}
@@ -51,9 +51,9 @@ export const creatorOf=(user:User):Creator=>({handle:user.handle,name:user.fulln
 
 /**
  * The user's songs: what is in their library plus what this page made, and the
- * songs being made. Simple mode lets ACE-Step's language model write the caption
+ * songs being made. Simple mode lets the writer write the caption
  * and lyrics first (its "sample" step); custom mode sends the user's own; cover
- * mode has YuE2 perform an uploaded song's tune.
+ * mode has Flash perform an uploaded song's tune.
  */
 function useSongStore(user:User){
  const storage=user.storage,creator=useRef(creatorOf(user));creator.current=creatorOf(user);
@@ -126,9 +126,9 @@ function useSongStore(user:User){
    let idea:Idea,instrumental:boolean,result:SongResult|CoverResult;
    if(request.mode==='cover'){
     // The tune and, unless lyrics were given, the words come from the uploaded song.
-    idea={caption:request.style,lyrics:'',model:'yue2',duration:null};instrumental=request.instrumental;
+    idea={caption:request.style,lyrics:'',model:'flash',duration:null};instrumental=request.instrumental;
     const form=new FormData();form.append('audio',new File([request.audio],'song.wav',{type:'audio/wav'}));
-    const fields={style:request.style,lyrics:instrumental?'':request.lyrics,voice:instrumental?'play':'sing',harmony:request.harmony??'keep',model:'yue2',seed:'-1',
+    const fields={style:request.style,lyrics:instrumental?'':request.lyrics,voice:instrumental?'play':'sing',harmony:request.harmony??'keep',model:'flash',seed:'-1',
      temperature:String(request.controls?.temperature??1),cfg:String(request.controls?.cfg??1)};
     for(const [key,value] of Object.entries(fields))form.append(key,value);
     const cover=record.server?await resumeJob<CoverResult>(record.server,call):await runJob<CoverResult>('cover',form,call);
@@ -138,13 +138,13 @@ function useSongStore(user:User){
      status('Writing the lyrics and style…');
      const sample=record.server?await resumeJob<{caption:string;lyrics:string;meta:Meta}>(record.server,call)
       :await runJob<{caption:string;lyrics:string;meta:Meta}>('sample',{query:request.idea,instrumental:String(request.instrumental)},call);
-     idea={caption:sample.caption,lyrics:request.instrumental?'':sample.lyrics,meta:sample.meta,model:request.model??'yue2',duration:sample.meta.duration??null};
+     idea={caption:sample.caption,lyrics:request.instrumental?'':sample.lyrics,meta:sample.meta,model:request.model??'flash',duration:sample.meta.duration??null};
      remember({step:'song',server:undefined,idea});resumable.current.delete(id);
      // The sung part starts its own clock: writing the idea is a separate GPU call.
      setMaking(list=>list.map(m=>m.id===id?{...m,running:null,progress:null,etaAt:null}:m));
     }else idea=record.idea??(request.mode==='custom'
      ?{caption:request.caption,lyrics:request.instrumental?'':request.lyrics,meta:request.meta,model:request.model,duration:request.duration}
-     :{caption:request.idea,lyrics:'',model:request.model??'yue2',duration:null});
+     :{caption:request.idea,lyrics:'',model:request.model??'flash',duration:null});
     const {caption,lyrics,meta,model,duration}=idea;
     instrumental=request.instrumental||!lyrics.trim();
     const rendering=record.server?resumeJob<SongResult>(record.server,call):instrumental

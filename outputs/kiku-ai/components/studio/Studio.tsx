@@ -2,9 +2,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Play,Pause,Square,SkipBack,Repeat,Circle,MousePointer2,TextCursor,Undo2,Redo2,ZoomIn,ZoomOut,
  SlidersHorizontal,Magnet,Scissors,LogOut,Mic,FolderOpen,FileMusic,AudioWaveform,ChevronDown,
- Download,Library,Sparkles,X,Volume2,Headphones,Maximize2,Keyboard,Cloud,CloudOff,CloudUpload,Check} from 'lucide-react';
+ Download,Library,Sparkles,X,Volume2,Headphones,Maximize2,Keyboard,Cloud,CloudOff,CloudUpload,Check,Piano} from 'lucide-react';
 import Arrangement,{type Tool} from './Arrangement';
 import Mixer from './Mixer';
+import InstrumentRack from './InstrumentRack';
 import Logo from '@/components/Logo';
 import AIPanel,{type Create} from './AIPanel';
 import Browser,{INSTRUMENTS} from './Browser';
@@ -51,7 +52,14 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
  const [zoom,setZoom]=useState(18),[tool,setTool]=useState<Tool>('pointer'),[division,setDivision]=useState(1);
  const [playing,setPlaying]=useState(false),[loop,setLoop]=useState<Range|null>(null);
  const [master,setMaster]=useState(1),[mixerOpen,setMixerOpen]=useState(false);
- const [libraryOpen,setLibraryOpen]=useState(false),[aiOpen,setAiOpen]=useState(true);
+ // The instrument rack, and the channel it works on.
+ const [rackOpen,setRackOpen]=useState(false),[rackTarget,setRackTarget]=useState<string|null>(null);
+ const [libraryOpen,setLibraryOpen]=useState(false),[aiOpen,setAiOpen]=useState(()=>matchMedia('(min-width:901px)').matches);
+ useEffect(()=>{
+  const compact=matchMedia('(max-width:900px)');
+  const adapt=()=>{if(compact.matches)setAiOpen(false);};
+  compact.addEventListener('change',adapt);return()=>compact.removeEventListener('change',adapt);
+ },[]);
  const [projectName,setProjectName]=useState('Untitled project');
  const [helpOpen,setHelpOpen]=useState(false);
  const filePicker=useRef<HTMLInputElement>(null);
@@ -71,7 +79,9 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
  const [recovery,setRecovery]=useState<Draft|null>(null);
 
  const position=useCallback(()=>player.position(),[player]);
- const jobs=useJobs({player,buffers,project:()=>latest.current,playhead:position,commit,signedOut:()=>setExpired(true),pause:()=>{player.stop();setPlaying(false);}});
+ // Streamed takes start playing where they land, unless the transport is already running.
+ const listen=useRef((_at:number)=>{});
+ const jobs=useJobs({player,buffers,project:()=>latest.current,playhead:position,commit,preview,listen:at=>listen.current(at),signedOut:()=>setExpired(true),pause:()=>{player.stop();setPlaying(false);}});
 
  useEffect(()=>()=>{player.close();recorder.current?.stream.getTracks().forEach(t=>t.stop());},[player]);
  const fragile=useRef(false);fragile.current=jobs.fragile;
@@ -86,6 +96,8 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
   await player.play(latest.current,buffers,from,master);setPlaying(true);
  },[buffers,master,player]);
  const stop=useCallback(()=>{player.stop();setPlaying(false);},[player]);
+ // The take is placed in the same update; play once it is in the project.
+ listen.current=(at:number)=>{if(!player.playing&&!recorder.current)setTimeout(()=>{if(!player.playing)void play(at);},150);};
  const toggle=useCallback(()=>{if(player.playing)stop();else void play(player.position());},[play,player,stop]);
  const seek=useCallback((time:number)=>{if(player.playing)void play(time);else player.seek(time);},[play,player]);
  // Dragging along the ruler while playing would restart the audio on every move; pause, then carry on from where it is let go.
@@ -96,7 +108,7 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
  }),[play,player]);
 
  // Mixer moves apply live; clip edits reschedule playback once they settle.
- useEffect(()=>{if(player.ctx)player.mix(project,master);},[player,project.tracks,master]);
+ useEffect(()=>{if(player.ctx)player.mix(project,master);},[player,project.tracks,project.bpm,master]); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{
   if(!player.playing)return;
   const timer=setTimeout(()=>{if(player.playing)void player.play(latest.current,buffers,player.position(),master);},120);
@@ -390,16 +402,16 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
 
  const running=useMemo(()=>jobs.jobs.filter(j=>!j.error),[jobs.jobs]);
  const empty=<div className="empty-state">
-  <span className="empty-symbol"><AudioWaveform size={28} strokeWidth={1.5}/></span>
-  <span className="empty-eyebrow">A LITTLE IDEA. A WHOLE NEW SOUND.</span>
-  <h2>Your next song starts here.</h2>
-  <p>Drop in a recording, lay down a take,<br/>or make something new with Kiku.</p>
-  <div><button className="run-button" onClick={record}><Mic size={15}/> Record a take</button>
-   <button className="tool-button wide" onClick={()=>filePicker.current?.click()}><FolderOpen size={15}/> Import audio</button></div>
+  <span className="studio-art" aria-hidden="true"/>
+  <h2>Start a track</h2>
+  <p>Drop audio onto the timeline or record a take.</p>
+  <div><button className="run-button" onClick={record}><Mic size={16}/>{recording?'Stop · '+formatTime(recordSeconds).split('.')[0]:'Record a take'}</button>
+   <button className="tool-button wide" onClick={()=>filePicker.current?.click()}><FolderOpen size={16}/> Import audio</button>
+   <button className="tool-button wide" onClick={()=>{setMixerOpen(false);setRackTarget(null);setRackOpen(true);}}><Piano size={16}/> Instruments</button></div>
   <span className="empty-formats">MP3, WAV, M4A, OGG or FLAC</span>
  </div>;
 
- return <div className={'studio'+(libraryOpen?' library-open':'')+(mixerOpen?' mixer-open':'')}>
+ return <div className={'studio'+(libraryOpen?' library-open':'')+(mixerOpen?' mixer-open':'')+(aiOpen?' assistant-open':'')+(rackOpen?' rack-open':'')}>
   <input ref={filePicker} type="file" accept="audio/*" multiple className="sr-only" aria-label="Import audio files"
    onChange={e=>{void importFiles([...(e.target.files||[])]);e.target.value='';}}/>
   <header className="studio-bar">
@@ -444,19 +456,20 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
       <button onClick={()=>void exportMix('wav')}><Download size={15}/><span><strong>WAV</strong><small>Lossless, for editing elsewhere</small></span></button>
      </div>
     </details>
-    <a className="header-pill" href="/score" target="_blank" rel="noopener" title="Transcribe sheet music (opens in a new tab)"><FileMusic size={14}/><span>Transcribe sheet music</span></a>
+    <a className="header-pill" href="/score" target="_blank" rel="noopener" title="Transcribe sheet music (opens in a new tab)"><FileMusic size={14}/><span>Score</span></a>
     <button className={'header-pill'+(libraryOpen?' on':'')} onClick={()=>setLibraryOpen(o=>!o)} aria-expanded={libraryOpen} aria-controls="studio-library"><Library size={14}/><span>Library</span></button>
    </div>
   </header>
 
-  <Arrangement project={project} buffers={buffers} selection={selection} select={next=>{setSelection(next);if(next.clips.length||next.range)setAiOpen(true);}}
+  <Arrangement project={project} buffers={buffers} selection={selection} select={next=>{setSelection(next);if((next.clips.length||next.range)&&matchMedia('(min-width:901px)').matches)setAiOpen(true);}}
    zoom={zoom} setZoom={setZoom} tool={tool} division={division}
    position={position} playing={playing} seek={seek} scrubbing={scrubbing}
    edit={{checkpoint,preview,commit}} jobs={running} cancelJob={jobs.cancel} toggleTake={toggleTake} loop={loop}
    changeTrack={renameTrack} previewTrack={changeTrack} removeTrack={removeTrack} muteTrack={setTrackMute}
    addTrack={()=>commit(p=>addTrack(p,`Audio ${p.tracks.length+1}`)[0])}
    dropFiles={(files,at)=>void importFiles(files,at)} empty={empty}
-   downloadClip={id=>{const target=targetOf(latest.current,{clips:[id],range:null});if(target)void download(target);}}/>
+   downloadClip={id=>{const target=targetOf(latest.current,{clips:[id],range:null});if(target)void download(target);}}
+   openRack={id=>{setRackTarget(id);setRackOpen(true);setMixerOpen(false);}}/>
 
   <div className="master-channel">
    <div><Headphones size={13}/><strong>Main</strong><Volume2 size={13}/></div>
@@ -467,7 +480,7 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
 
   {libraryOpen&&<div className="library-drawer" id="studio-library">
    <header><span><Library size={15}/> Your library</span><button aria-label="Close library" onClick={()=>setLibraryOpen(false)}><X size={16}/></button></header>
-   <p className="library-intro">Find the next layer of your sound.</p>
+   <a className="library-intro" href="/library">Open saved songs and projects ↗</a>
    <Browser project={project} create={selection.clips.length||selection.range?null:create}
     choose={next=>{setCreate(next);setSelection({clips:[],range:null});setAiOpen(true);setLibraryOpen(false);}}
     recording={recording} recordSeconds={recordSeconds} record={record}
@@ -476,10 +489,15 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
   </div>}
 
   <div className={'assistant-dock'+(aiOpen?'':' assistant-hidden')}>
-   <AIPanel project={project} selection={selection} create={create} jobs={jobs} download={(t,format)=>void download(t,format)}
+   <AIPanel project={project} selection={selection} create={create} choose={setCreate} jobs={jobs} download={(t,format)=>void download(t,format)}
     close={()=>setAiOpen(false)} signedOut={()=>setExpired(true)}
     adopt={meta=>commit(p=>p.key||p.chords.length?p:{...p,bpm:meta.bpm&&meta.bpm>=40&&meta.bpm<=300?meta.bpm:p.bpm,key:meta.keyscale||p.key})}/>
   </div>
+
+  {rackOpen&&<div className="rack-drawer">
+   <InstrumentRack project={project} player={player} buffers={buffers} target={rackTarget} setTarget={setRackTarget}
+    commit={commit} preview={preview} checkpoint={checkpoint} playhead={position} play={play} stop={stop} playing={playing}
+    selected={selection.clips.length===1?project.clips.find(c=>c.id===selection.clips[0])||null:null} close={()=>setRackOpen(false)}/></div>}
 
   {mixerOpen&&<div className="mixer-drawer"><header><span><SlidersHorizontal size={15}/> Mixer</span><button aria-label="Close mixer" onClick={()=>setMixerOpen(false)}><X size={16}/></button></header>
    <Mixer project={project} player={player} master={master} setMaster={setMaster}
@@ -487,7 +505,11 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
 
   <footer className="studio-tools" role="toolbar" aria-label="Editing tools">
    <div className="tool-group">
-    <button className={'tool-button'+(mixerOpen?' on':'')} onClick={()=>setMixerOpen(o=>!o)} title="Show the mixer" aria-label="Mixer" aria-pressed={mixerOpen}><SlidersHorizontal size={15}/></button>
+    <button className={'tool-button'+(mixerOpen?' on':'')} onClick={()=>{setMixerOpen(o=>!o);setRackOpen(false);}} title="Show the mixer" aria-label="Mixer" aria-pressed={mixerOpen}><SlidersHorizontal size={15}/><span>Mixer</span></button>
+    <button className={'tool-button'+(rackOpen?' on':'')} aria-pressed={rackOpen} aria-label="Instruments" title="Instruments: play, record and change sounds"
+     onClick={()=>{if(!rackOpen){const chosen=project.clips.find(c=>selection.clips.includes(c.id))?.trackId;
+      setRackTarget(t=>chosen??(t&&project.tracks.some(x=>x.id===t)?t:project.tracks.find(x=>x.instrument)?.id??null));setMixerOpen(false);}
+      setRackOpen(o=>!o);}}><Piano size={15}/><span>Instruments</span></button>
    </div>
    <div className="tool-group">
     <button className={'tool-button'+(tool==='pointer'?' on':'')} onClick={()=>setTool('pointer')} title="Select and move clips (V)" aria-label="Select tool" aria-pressed={tool==='pointer'}><MousePointer2 size={15}/></button>
@@ -497,17 +519,17 @@ export default function Studio({user,signOut,open={}}:{user:{name:string;storage
    <label className="tool-group snap" title="Snap to grid"><Magnet size={13}/>
     <select value={division} onChange={e=>setDivision(Number(e.target.value))} aria-label="Snap">
      {DIVISIONS.map(d=><option key={d.value} value={d.value}>{d.label}</option>)}</select></label>
-   <span className="tool-hint">{project.tracks.length} tracks<span>·</span>{project.key||'Let’s make some music'}</span>
+   <span className="tool-hint">{project.tracks.length} {project.tracks.length===1?'track':'tracks'}{project.key&&<> · {project.key}</>}</span>
    <div className="tool-group zoom-tools">
     <button className="tool-button" onClick={()=>setZoom(z=>Math.max(4,z/1.25))} title="Zoom out (-)" aria-label="Zoom out"><ZoomOut size={14}/></button>
     <button className="tool-button" onClick={()=>{const span=Math.max(60,projectEnd(project)+8);setZoom(Math.min(240,Math.max(4,(window.innerWidth-290)/span)));}} title="Fit project" aria-label="Fit project"><Maximize2 size={13}/></button>
     <button className="tool-button" onClick={()=>setZoom(z=>Math.min(240,z*1.25))} title="Zoom in (+)" aria-label="Zoom in"><ZoomIn size={14}/></button>
    </div>
    <button className="tool-button help-button" onClick={()=>setHelpOpen(o=>!o)} aria-expanded={helpOpen} title="Keyboard shortcuts" aria-label="Keyboard shortcuts"><Keyboard size={15}/></button>
-   <button className={'assistant-toggle tool-button'+(aiOpen?' on':'')} onClick={()=>setAiOpen(o=>!o)} aria-expanded={aiOpen}><Sparkles size={14}/><span>Kiku AI</span></button>
+   <button className={'assistant-toggle tool-button'+(aiOpen?' on':'')} onClick={()=>{setAiOpen(o=>!o);setLibraryOpen(false);}} aria-expanded={aiOpen} aria-label="Kiku AI"><Sparkles size={14}/><span>Kiku AI</span></button>
   </footer>
-  {helpOpen&&<div className="shortcuts-popover studio-popover"><header><strong>Make yourself at home</strong><button onClick={()=>setHelpOpen(false)} aria-label="Close shortcuts"><X size={14}/></button></header>
-   { [['Play / pause','Space'],['Select tool','V'],['Range tool','R'],['Split clips','S'],['Mute selected clips','M'],['Loop selection','L'],['Undo','Ctrl / ⌘ Z'],['Duplicate clips','Ctrl / ⌘ D']].map(([label,key])=><div className="shortcut" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+  {helpOpen&&<div className="shortcuts-popover studio-popover"><header><strong>Keyboard shortcuts</strong><button onClick={()=>setHelpOpen(false)} aria-label="Close shortcuts"><X size={14}/></button></header>
+   { [['Play / pause','Space'],['Select tool','V'],['Range tool','R'],['Split clips','S'],['Mute selected clips','M'],['Loop selection','L'],['Undo','Ctrl / ⌘ Z'],['Duplicate clips','Ctrl / ⌘ D'],['Play notes (Instruments open)','Z–M · Q–U'],['Octave down / up','[ · ]']].map(([label,key])=><div className="shortcut" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
   </div>}
   {notice&&<p className="studio-notice" role="status">{notice}</p>}
   {recovery&&!notice&&<div className="studio-notice" role="status">

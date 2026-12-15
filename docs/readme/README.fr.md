@@ -127,10 +127,10 @@ le dépannage se trouvent dans **[kiku_app/README.md](../../kiku_app/README.md)*
 <a name="chrome-extension-youtube-to-score"></a>
 ## Extension Chrome : YouTube to Score
 
-Enregistrez une partie d'une vidéo YouTube et récupérez-la en partition, ou en notes écrites en lettres
-(C D E…) pour ceux qui ne lisent pas la portée : SheetSage2 écrit la mélodie et les accords, et
-l'extension les met en page en partition de piano, en grille mélodie et accords (lead sheet) ou en lettres
-qui se jouent en même temps que la vidéo.
+Enregistrez une partie d'une vidéo YouTube et récupérez-la en partition, avec le nom en lettre de chaque
+note (C D E…) écrit dessous pour ceux qui apprennent encore la portée : SheetSage2 écrit la mélodie et les
+accords, et l'extension les met en page en partition de piano ou en grille mélodie et accords (lead sheet)
+qui se joue en même temps que la vidéo.
 
 <p align="center">
   <img src="../images/extension-panel.png" width="300" alt="Le panneau latéral de l'extension sur une vidéo YouTube : une frise pointillée avec la partie choisie, les temps de début et de fin, un sélecteur de chapitres et le bouton Record">
@@ -183,20 +183,20 @@ connexion sont conservées.
    l'extrait à SheetSage2. Cela prend en général moins d'une minute (plus si le Space doit se réveiller).
    Le résultat est enregistré avec la capture : il survit donc au cache de fichiers de 24 heures du Space.
 5. **Lisez, jouez et téléchargez.**
-   - **Sheet music ou Letters** : l'interrupteur au-dessus de la partition. **Letters** écrit l'air en noms
-     de notes mesure par mesure, avec les accords au-dessus, un trait sous chaque note pour indiquer sa
-     durée, et un point au-dessus ou en dessous pour l'octave supérieure ou inférieure. L'extension
-     retient votre choix pour les nouvelles captures.
+   - **Letters** : la case au-dessus de la partition écrit sous chaque note son nom en lettre (C, F♯, B♭…),
+     tel qu'elle sonne dans la tonalité. Sous un accord de la main gauche, ses notes se lisent de bas en
+     haut, la basse grave sur une ligne à part en dessous. Elle est décochée au départ, la partition reste donc nue
+     tant que vous ne la cochez pas ; l'extension retient votre choix.
    - **Score settings → Layout** : **Piano** (la mélodie à la main droite au-dessus d'une main gauche
      construite à partir des accords) ou **Lead sheet** (mélodie avec symboles d'accords). **Key** transpose
      jusqu'à six demi-tons ; le titre et l'artiste viennent de la vidéo et sont modifiables.
-   - **Play** suit l'enregistrement mesure par mesure, et note par note en lettres ; cliquez sur n'importe
-     quelle mesure pour jouer à partir de là. **With video** lit la vidéo YouTube en mesure avec la
+   - **Play** suit l'enregistrement mesure par mesure et allume en rouge chaque note qui
+     sonne, avec sa lettre ; cliquez sur n'importe quelle mesure pour jouer à partir de là. **With video** lit la vidéo YouTube en mesure avec la
      partition, et **Hear** choisit ce que vous entendez : **Piano** (vidéo coupée), **Both**, ou **Song**
      (la vidéo seule, les mesures s'allumant toujours).
-   - **Download** propose la partition gravée en PDF et en MusicXML (pour MuseScore, Finale, Sibelius ou
-     Dorico), les notes en lettres en texte, et les MIDI, ABC et PDF de SheetSage2 lui-même. **Print**
-     imprime seulement les pages (ou les lettres), et **MP3** enregistre l'audio.
+   - **Download** propose la partition gravée en PDF (avec les lettres, si elles sont affichées) et en
+     MusicXML (pour MuseScore, Finale, Sibelius ou Dorico), et les MIDI, ABC et PDF de SheetSage2 lui-même.
+     **Print** imprime seulement les pages, et **MP3** enregistre l'audio.
 6. **Retrouvez vos captures** avec **Captures** dans la barre du haut du panneau, ou ouvrez-en une en
    grand avec la flèche à côté. Chacune peut être transcrite à nouveau ou supprimée.
 

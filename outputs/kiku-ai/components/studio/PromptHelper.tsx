@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {Plus} from 'lucide-react';
 
 /**
- * Words to build a caption from. ACE-Step follows its caption more than
+ * Words to build a caption from. Flash follows its caption more than
  * anything else, and works best when it names several dimensions at once
  * (genre, mood, instruments, texture, era, production) rather than one vague
  * word. Tempo and key are left out on purpose: they belong in their own settings.

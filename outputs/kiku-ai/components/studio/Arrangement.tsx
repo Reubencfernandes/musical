@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Trash2,Volume2,VolumeX,Plus,AudioWaveform,Download,Check,X,TriangleAlert} from 'lucide-react';
+import {Trash2,Volume2,VolumeX,Plus,AudioWaveform,Download,Check,X,TriangleAlert,Piano,SlidersVertical} from 'lucide-react';
 import Waveform from './Waveform';
 import JobWaveform from './JobWaveform';
 import {WAVE_WINDOW,waveformWindow} from '@/lib/studio/waveform';
@@ -22,6 +22,8 @@ type Props={
  previewTrack:(id:string,patch:Partial<Track>)=>void;addTrack:()=>void;
  dropFiles:(files:File[],time:number)=>void;
  downloadClip:(id:string)=>void;
+ /** Open the instrument rack on a track: its instrument, or its effects. */
+ openRack:(id:string)=>void;
  empty:React.ReactNode;
 };
 type Drag=
@@ -266,7 +268,7 @@ useEffect(()=>{
    +(beat*zoom>=10?`,repeating-linear-gradient(to right,var(--grid-beat) 0 1px,transparent 1px ${beat*zoom}px)`:''),
  };
 
- return <><div className="arrangement" ref={scroller}
+ return <><div className="arrangement" data-compact={headerWidth<HEADER} ref={scroller}
   onDragOver={e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();}}
   onDrop={e=>{e.preventDefault();const files=[...e.dataTransfer.files].filter(f=>f.type.startsWith('audio/')||/\.(wav|mp3|m4a|ogg|flac|aac|webm)$/i.test(f.name));if(files.length)props.dropFiles(files,snapped(timeAt(e.clientX)));}}>
   <div className="arr-canvas" style={{width:headerWidth+width,['--track-header' as string]:`${headerWidth}px`}}>
@@ -293,7 +295,7 @@ useEffect(()=>{
       :<TrackHeader key={row.track.id} track={row.track} number={(index.get(row.track.id)??0)+1}
       heard={heard(project,row.track)} muted={showsMute(project,row.track)} mute={on=>props.muteTrack(row.track.id,on)}
       change={patch=>props.changeTrack(row.track.id,patch)} remove={()=>props.removeTrack(row.track.id)}
-      preview={patch=>props.previewTrack(row.track.id,patch)} checkpoint={edit.checkpoint} toggleTake={props.toggleTake}
+      preview={patch=>props.previewTrack(row.track.id,patch)} checkpoint={edit.checkpoint} toggleTake={props.toggleTake} openRack={()=>props.openRack(row.track.id)}
       selected={selection.range?.tracks.includes(row.track.id)||project.clips.some(c=>c.trackId===row.track.id&&selection.clips.includes(c.id))}
       selectAll={()=>select({clips:project.clips.filter(c=>c.trackId===row.track.id).map(c=>c.id),range:null})}/>)}
      <button className="add-track-button" onClick={props.addTrack}><Plus size={15}/> Add new track</button>
@@ -317,7 +319,7 @@ useEffect(()=>{
        className={'clip'+(chosen?' chosen':'')+(clip.muted?' muted':heard(project,track)?'':' silent')}
        style={{left:clip.start*zoom,top:row*LANE+2,width:w,height:LANE-4,['--clip' as string]:track.color}}>
        <div className="clip-head">{clip.name}</div>
-       <Waveform buffer={buffers.get(clip.buffer)} offset={clip.offset} duration={clip.duration}
+       <Waveform notes={clip.notes} score={clip.score?.shown||clip.generation?.model==='SheetSage2'?clip.score:undefined} buffer={buffers.get(clip.buffer)} offset={clip.offset} duration={clip.duration}
         width={w} height={LANE-4} color="#111f19" viewStart={window.start} viewWidth={window.width}/>
        {tool==='pointer'&&<><i className="clip-edge" data-edge="left"/><i className="clip-edge right" data-edge="right"/></>}
       </div>;
@@ -387,7 +389,7 @@ function JobLane({job,now,left,top,width,height,viewLeft,viewWidth}:{job:Job;now
  </div>;
 }
 
-function TrackHeader({track,number,heard,muted,mute,change,preview,checkpoint,remove,selectAll,selected,toggleTake}:{track:Track;number:number;heard:boolean;muted:boolean;mute:(on:boolean)=>void;change:(patch:Partial<Track>)=>void;preview:(patch:Partial<Track>)=>void;checkpoint:()=>void;remove:()=>void;selectAll:()=>void;selected?:boolean;toggleTake:(id:string)=>void}){
+function TrackHeader({track,number,heard,muted,mute,change,preview,checkpoint,remove,selectAll,selected,toggleTake,openRack}:{track:Track;number:number;heard:boolean;muted:boolean;mute:(on:boolean)=>void;change:(patch:Partial<Track>)=>void;preview:(patch:Partial<Track>)=>void;checkpoint:()=>void;remove:()=>void;selectAll:()=>void;selected?:boolean;toggleTake:(id:string)=>void;openRack:()=>void}){
  const [name,setName]=useState(track.name);
  useEffect(()=>setName(track.name),[track.name]);
  const take=track.take;
@@ -400,6 +402,8 @@ function TrackHeader({track,number,heard,muted,mute,change,preview,checkpoint,re
     onBlur={()=>{const next=name.trim().slice(0,40);if(next&&next!==track.name)change({name:next});else setName(track.name);}}
     onKeyDown={e=>{if(e.key==='Enter')(e.target as HTMLInputElement).blur();e.stopPropagation();}}/>
     {take&&take.warnings.length>0&&<span className="take-warn" title={take.warnings.join(' ')} aria-label={take.warnings.join(' ')}><TriangleAlert size={12}/></span>}
+    <button className={'ms sound-button'+(track.instrument||track.fx?' on':'')} onClick={openRack} aria-label={track.instrument?`Change ${track.name}'s instrument`:`Effects on ${track.name}`}
+     title={track.instrument?'Instrument and effects':'Effects'}>{track.instrument?<Piano size={12}/>:<SlidersVertical size={12}/>}</button>
     <button className={'ms mute-button'+(muted?' on-mute':'')} aria-pressed={muted} aria-label={`Mute ${track.name}`} title={muted?'Unmute':'Mute'} onClick={()=>mute(!muted)}>{muted?<VolumeX size={12}/>:<Volume2 size={12}/>}</button>
     <button className={'ms'+(track.solo?' on-solo':'')} aria-pressed={track.solo} title="Solo" onClick={()=>change({solo:!track.solo})}>S</button>
     <button className="ms trash" title="Delete track" aria-label={`Delete ${track.name}`} onClick={remove}><Trash2 size={12}/></button>

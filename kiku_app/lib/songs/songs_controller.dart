@@ -52,7 +52,7 @@ class Making {
 
 /// How to describe a song: a one-line idea (Simple) or style and lyrics (Custom).
 class SongRequest {
-  const SongRequest.simple({required String this.idea, required this.instrumental, this.model = Model.ace15})
+  const SongRequest.simple({required String this.idea, required this.instrumental, this.model = Model.flash})
     : caption = '',
       lyrics = '',
       duration = null,
@@ -84,7 +84,7 @@ String titleFrom(String text) {
 }
 
 /// The user's songs: what is in their library plus what was made here, and the
-/// songs being made. Simple mode lets ACE-Step's language model write the
+/// songs being made. Simple mode lets the writer write the
 /// style and lyrics first, as on the web.
 class SongsController extends ChangeNotifier {
   SongsController(this.engine, this.library, this.auth);
@@ -242,7 +242,7 @@ class SongsController extends ChangeNotifier {
       final art = await artwork;
       if (art == null || _removed.contains(id)) return;
       item.cover = art.$1;
-      final metadata = {'model': 'Tongyi-MAI/Z-Image-Turbo', 'license': 'Apache-2.0', 'seed': ?art.$2};
+      final metadata = {'model': 'black-forest-labs/flux-3-image-klein', 'license': 'FLUX Kommunity License', 'seed': ?art.$2};
       item.song = item.song.copyWith(cover: metadata);
       _changed();
       if (item.saved) {
@@ -323,7 +323,7 @@ class SongsController extends ChangeNotifier {
     try {
       final (bytes, seed) = await engine.cover(title: item.song.title, caption: item.song.caption, lyrics: item.song.lyrics);
       if (_removed.contains(item.song.id)) return;
-      final metadata = {'model': 'Tongyi-MAI/Z-Image-Turbo', 'license': 'Apache-2.0', 'seed': ?seed};
+      final metadata = {'model': 'black-forest-labs/flux-3-image-klein', 'license': 'FLUX Kommunity License', 'seed': ?seed};
       item
         ..cover = bytes
         ..song = item.song.copyWith(cover: metadata);

@@ -14,8 +14,8 @@ export function watchCover(id:string,fn:()=>void){
  const set=listeners.get(id)??new Set<()=>void>();set.add(fn);listeners.set(id,set);
  return ()=>{set.delete(fn);if(!set.size)listeners.delete(id);};
 }
-/** Cover art is painted by Z-Image Turbo on the Kiku Art ZeroGPU Space, with the user's own token. */
-export const COVER_MODEL={model:'Tongyi-MAI/Z-Image-Turbo',license:'Apache-2.0'} as const;
+/** Cover art is painted by FLUX 3 Image Klein on the Kiku Art ZeroGPU Space, with the user's own token. */
+export const COVER_MODEL={model:'black-forest-labs/flux-3-image-klein',license:'FLUX Kommunity License'} as const;
 /** Libraries keep artwork as songs/<id>.webp, 768 px square; a browser that cannot write WebP keeps the original bytes. */
 async function webp(image:Blob){
  try{

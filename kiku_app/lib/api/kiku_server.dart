@@ -30,7 +30,7 @@ typedef StatusFn = void Function(String message);
 typedef ProgressFn = void Function(Progress progress);
 
 /// The Kiku AI web app's server, which holds the private Modal GPU
-/// credentials for ACE-Step 1.5 and YuE2. The app calls it with the user's own
+/// credentials for ACE Music V1 Flash. The app calls it with the user's own
 /// Hugging Face token as a bearer header.
 class KikuServer {
   KikuServer(this.origin, this.token);

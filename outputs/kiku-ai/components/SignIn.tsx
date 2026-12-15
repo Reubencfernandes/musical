@@ -4,8 +4,8 @@ import {ArrowUpRight,Music2} from 'lucide-react';
 import {startSignIn} from '@/lib/sign-in';
 import {useSession} from '@/components/shell/session';
 /** `next` is the page sign-in returns to; it defaults to this one. */
-type Copy={title?:React.ReactNode;blurb?:string;next?:string};
-export default function SignIn({title=<>Your music.<br/>Written down.</>,blurb='Turn your audio recordings into a score you can play, edit, and make your own.',next}:Copy={}){
+type Copy={title?:React.ReactNode;blurb?:string;next?:string;secondaryAction?:React.ReactNode};
+export default function SignIn({title=<>Your music.<br/>Written down.</>,blurb='Turn your audio recordings into a score you can play, edit, and make your own.',next,secondaryAction}:Copy={}){
  const [retry,setRetry]=useState(false),[embedded,setEmbedded]=useState(true),[waiting,setWaiting]=useState(false),[login,setLogin]=useState('/auth/login');
  const [blocked,setBlocked]=useState(false),{refresh}=useSession();
  // A browser that blocks third-party cookies keeps the popup's session from this
@@ -34,6 +34,7 @@ export default function SignIn({title=<>Your music.<br/>Written down.</>,blurb='
    <h1>{title}</h1>
    <p>{blurb}</p>
    <a className="hf-sign-in" href={login} onClick={signIn} target={embedded?undefined:'_self'} rel="noopener noreferrer"><span aria-hidden="true">🤗</span> Sign in with Hugging Face <ArrowUpRight size={18}/></a>
+   {secondaryAction}
    <p className="sign-in-note">Use your account’s free processing allowance.<br/>New here? You can create an account when you sign in.</p>
    {embedded&&<p className="sign-in-tab-note">{waiting
     ?'Finish signing in through the pop-up window. This page updates by itself.'

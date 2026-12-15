@@ -1,24 +1,10 @@
 @reference './theme.css';
 
-@font-face  {
- font-family: Supreme;
- src: url('/fonts/supreme-regular.woff2') format('woff2');
- font-weight: 400;
- font-style: normal;
- font-display: swap;
-}
-
-@font-face  {
- font-family: 'Bespoke Stencil';
- src: url('/fonts/bespoke-stencil-bold.woff2') format('woff2');
- font-weight: 700;
- font-style: normal;
- font-display: swap;
-}
-
+/* The one place the UI fonts are chosen. --font-synonym and --font-amulya come from
+   next/font in app/layout.tsx (Synonym Regular for body/UI, Amulya Bold for display). */
 :root {
- --sans: Supreme,Arial,sans-serif;
- --display: 'Bespoke Stencil',Supreme,sans-serif;
+ --sans: var(--font-synonym),Arial,sans-serif;
+ --display: var(--font-amulya),var(--font-synonym),sans-serif;
 }
 
 body {
@@ -142,77 +128,6 @@ h1,h2,h3,.panel-intro h1 {
  text-underline-offset: 2px;
 }
 
-.create-score-pill {
- @apply h-[45px] w-[182px] shrink-0 relative overflow-hidden rounded-[100px];
- background: linear-gradient(#343434,#111 60%);
- border: 1px solid #484848;
- @apply text-[#fff];
- @apply text-[13px];
- box-shadow: inset 0 1px 1px #ffffff38,0 3px 7px #0002;
- transition: box-shadow .3s,transform .3s;
-}
-
-.pill-rest,.pill-hover {
- @apply absolute inset-0 flex items-center justify-center;
- transition: opacity .3s,transform .4s cubic-bezier(.22,.61,.36,1);
-}
-
-.pill-rest {
- @apply text-[13px] tracking-[.07em] uppercase;
-}
-
-.pill-hover {
- @apply gap-[9px] opacity-[0];
- transform: translateY(28px);
- @apply text-[12px] whitespace-nowrap;
-}
-
-.pill-circles {
- @apply flex pl-[7px];
-}
-
-.pill-circles>span {
- @apply h-[27px] w-[27px] grid place-items-center;
- border: 2px solid #252525;
- @apply rounded-[50%];
- background: #f9ab82;
- @apply text-[#27211e] -ml-[7px];
- @apply text-[8px];
-}
-
-.pill-circles>span:nth-child(2) {
- background: var(--accent);
- color: white;
-}
-
-.pill-circles>span:last-child {
- background: #fff;
- @apply text-[#191919];
-}
-
-.create-score-pill:is(:hover,:focus-visible):not(:disabled) .pill-rest {
- @apply opacity-[0];
- transform: translateY(-28px);
-}
-
-.create-score-pill:is(:hover,:focus-visible):not(:disabled) .pill-hover {
- @apply opacity-[1];
- transform: translateY(0);
-}
-
-.create-score-pill:hover:not(:disabled) {
- box-shadow: inset 0 1px 1px #ffffff38,0 5px 12px #0003;
- transform: translateY(-1px);
-}
-
-.create-score-pill:active:not(:disabled) {
- transform: translateY(0);
-}
-
-.create-score-pill:disabled {
- @apply opacity-[.5];
-}
-
 @media (max-width:560px) {
  .panel-actions {
   @apply flex-wrap;
@@ -223,9 +138,7 @@ h1,h2,h3,.panel-intro h1 {
  .panel-actions>.clear-button {
   @apply mr-auto;
  }
- .create-score-pill {
-  @apply w-[182px];
- }
+
  .panel-intro h1 {
   @apply text-[26px];
  }
@@ -239,7 +152,7 @@ h1,h2,h3,.panel-intro h1 {
 }
 
 @media (prefers-reduced-motion:reduce) {
- .pill-rest,.pill-hover,.create-score-pill,.hf-sign-in {
+ .hf-sign-in {
   transition: none;
  }
 }

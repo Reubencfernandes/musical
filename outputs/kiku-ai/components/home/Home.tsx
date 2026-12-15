@@ -43,7 +43,7 @@ export default function Home({user}:{user:User|null}){
   {user&&<Recent user={user}/>}
   <section className="home-recent" aria-label="New on Explore">
    <header><h2>New on Explore</h2><Link href="/">See all <ArrowRight size={13}/></Link></header>
-   <PublicSongs songs={shared.songs} limit={4}/>
+   <PublicSongs {...shared} limit={4}/>
   </section>
  </div>;
 }

@@ -7,11 +7,16 @@ class Defaults {
   /// The Kiku AI web app: its OAuth client document and its private Modal GPU routes.
   static const appOrigin = 'https://reubencf-kiku-ai.hf.space';
 
-  /// The Gradio ZeroGPU engine: transcription, stems, lyrics and ACE-Step 1.
+  /// The Gradio ZeroGPU engine: transcription, stems, lyrics and prompt writing.
   static const engineOrigin = 'https://reubencf-kiku-engine.hf.space';
 
-  /// The Gradio ZeroGPU Space that paints song covers with Z-Image Turbo.
+  /// The Gradio ZeroGPU Space that paints song covers with FLUX 3 Image Klein.
   static const artOrigin = 'https://reubencf-kiku-art.hf.space';
+
+  /// ACE-Music's own ACE Music V1 Flash Space. Songs try it first on the user's
+  /// ZeroGPU allowance, as in the web app; Kiku's Modal GPU is the backup.
+  static const flashOrigin = 'https://ace-music-ace-music-v1-flash.hf.space';
+  static const flashLongest = 240;
 
   /// The app comes back from Hugging Face sign-in through this URL scheme.
   static const callbackScheme = 'kikuai';

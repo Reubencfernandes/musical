@@ -1,6 +1,6 @@
 'use client';
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
-import {Pause,Play,Volume2,VolumeX} from 'lucide-react';
+import {Pause,Play,Volume2,VolumeX,X} from 'lucide-react';
 import SongArt from '@/components/songs/SongArt';
 
 /** Something the bottom player can play. `load` fetches the audio only when it is first played; `art` is a public song's artwork. */
@@ -22,29 +22,44 @@ export function PlayerProvider({children}:{children:React.ReactNode}){
  },[]);
  const play=useCallback((item:Playable)=>{
   const element=audio.current;if(!element)return;
-  if(current?.id===item.id&&element.src){if(element.paused)void element.play();else element.pause();return;}
-  const id=++request.current;setCurrent(item);setLoading(true);setError('');element.pause();
+  if(current?.id===item.id&&!error){
+   if(loading)return;
+   if(!element.paused){element.pause();return;}
+   if(element.src){
+    const id=request.current;
+    void element.play().catch(()=>{if(id===request.current)setError('This song could not be played.');});
+    return;
+   }
+  }
+  const id=++request.current;setCurrent(item);setLoading(true);setError('');setTime(0);setDuration(0);element.pause();
   item.load().then(url=>{if(id!==request.current)return;element.src=url;return element.play();})
    .catch(()=>{if(id===request.current)setError('This song could not be played.');})
    .finally(()=>{if(id===request.current)setLoading(false);});
- },[current]);
+ },[current,loading,error]);
  const stop=useCallback(()=>{audio.current?.pause();},[]);
+ function close(){
+  request.current++;
+  const element=audio.current;
+  if(element){element.pause();element.removeAttribute('src');element.load();}
+  setCurrent(null);setPlaying(false);setLoading(false);setError('');setDuration(0);setTime(0);
+ }
  useEffect(()=>{if(audio.current){audio.current.volume=volume;audio.current.muted=muted;}},[volume,muted]);
  return <Context.Provider value={{current,playing,loading,error,play,stop}}>
   {children}
   <audio ref={audio} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)}
-   onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onDurationChange={e=>setDuration(e.currentTarget.duration)}/>
-  <footer className={'player'+(current?'':' idle')} aria-label="Player">
-   <div className="player-now">{current?<><SongArt id={current.id} size={40} cover={current.cover} src={current.art}/><div><strong>{current.title}</strong><span>{error||current.subtitle||''}</span></div></>:<span className="player-hint">Pick a song to play it here.</span>}</div>
+   onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onDurationChange={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}/>
+  {current&&<footer className="player" aria-label="Player">
+   <div className="player-now"><SongArt id={current.id} size={40} cover={current.cover} src={current.art}/><div><strong>{current.title}</strong><span>{error||current.subtitle||''}</span></div></div>
    <div className="player-controls">
-    <button className="player-play" disabled={!current} onClick={()=>current&&play(current)} aria-label={playing?'Pause':'Play'}>{loading?<span className="spinner"/>:playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button>
+    <button className="player-play" onClick={()=>play(current)} aria-label={playing?'Pause':'Play'}>{loading?<span className="spinner"/>:playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button>
     <span className="player-time">{clock(time)}</span>
-    <input type="range" min={0} max={duration||0} step={0.1} value={Math.min(time,duration||0)} disabled={!current} aria-label="Position"
+    <input type="range" min={0} max={duration||0} step={0.1} value={Math.min(time,duration||0)} disabled={!duration} aria-label="Position"
      style={{['--fill' as string]:`${duration?time/duration*100:0}%`}} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);}}/>
     <span className="player-time">{clock(duration)}</span>
    </div>
    <div className="player-volume"><button onClick={()=>setMuted(m=>!m)} aria-label={muted?'Unmute':'Mute'}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button>
     <input type="range" min={0} max={1} step={0.01} value={muted?0:volume} aria-label="Volume" style={{['--fill' as string]:`${(muted?0:volume)*100}%`}} onChange={e=>{setVolume(Number(e.target.value));setMuted(false);}}/></div>
-  </footer>
+   <button className="player-close" onClick={close} aria-label="Close player" title="Close player"><X size={18}/></button>
+  </footer>}
  </Context.Provider>;
 }

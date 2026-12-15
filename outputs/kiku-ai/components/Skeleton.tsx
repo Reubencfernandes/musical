@@ -45,5 +45,8 @@ export function PageSkeleton({section}:{section:'explore'|'home'|'generate'|'lib
   <div className="gen-list"><Skeleton className="skeleton-heading"/><SongSkeletons/></div>
  </div>;
  if(section==='library')return <div className="library"><Skeleton className="skeleton-heading"/><Skeleton className="skeleton-title"/><Skeleton className="skeleton-tabs"/><SongSkeletons label="Loading your library…"/></div>;
- return <div className="home"><PromptSkeleton/><div><Skeleton className="skeleton-section-heading"/><SongSkeletons view="cards" count={section==='home'?4:5}/></div></div>;
+ const explore=section==='explore';
+ return <div className={explore?'home explore':'home'}><PromptSkeleton/>
+  <div className={explore?'explore-songs':'home-recent'}><Skeleton className="skeleton-section-heading"/><SongSkeletons view="cards" count={explore?5:4}/></div>
+ </div>;
 }

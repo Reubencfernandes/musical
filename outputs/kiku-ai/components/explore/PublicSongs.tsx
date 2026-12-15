@@ -16,12 +16,14 @@ const keyOf=(song:PublicSong)=>`shared:${song.repo}/${song.id}`;
 /** Songs everyone has shared, read straight from their public datasets. */
 export function usePublicSongs(){
  const [songs,setSongs]=useState<PublicSong[]|null>(null),[error,setError]=useState('');
+ const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();
-  listPublic(controller.signal).then(setSongs).catch(e=>{if(!controller.signal.aborted){setSongs([]);setError((e as Error).message);}});
+  listPublic(controller.signal).then(result=>{if(!controller.signal.aborted)setSongs(result);})
+   .catch(()=>{if(!controller.signal.aborted)setError('Couldn’t load community songs.');});
   return()=>controller.abort();
- },[]);
- return {songs,error};
+ },[attempt]);
+ return {songs,error,retry:()=>{setError('');setAttempt(n=>n+1);}};
 }
 
 function Card({song}:{song:PublicSong}){
@@ -31,7 +33,7 @@ function Card({song}:{song:PublicSong}){
  const play=()=>player.play({id:key,title:song.title,subtitle:by,art:song.art,load:()=>Promise.resolve(song.audio)});
  return <li className={'pub-card'+(active?' active':'')}>
   <button className="pub-art" onClick={play} aria-label={playing?`Pause ${song.title}`:`Play ${song.title} by ${by}`}>
-   <SongArt id={key} src={song.art} size={200}/><span className="song-play-icon">{playing?<Pause size={26} fill="currentColor"/>:<Play size={26} fill="currentColor"/>}</span></button>
+   <SongArt id={key} src={song.art} size={200}/><span className="song-play-icon">{playing?<Pause size={16} fill="currentColor"/>:<Play size={16} fill="currentColor"/>}</span></button>
   <div className="pub-info flex min-w-0 flex-col gap-[6px]">
    <Link className="pub-title" href={songPath(song.creator.handle,song.id)} title={song.title}>{song.title}</Link>
    <a className="creator" href={`https://huggingface.co/${encodeURIComponent(song.creator.handle)}`} target="_blank" rel="noopener noreferrer" title={`@${song.creator.handle} on Hugging Face`}>
@@ -45,10 +47,11 @@ function Card({song}:{song:PublicSong}){
 }
 
 /** A grid of shared songs; `limit` shows only the newest few, `query` filters by title, style or creator. */
-export default function PublicSongs({songs,limit,query=''}:{songs:PublicSong[]|null;limit?:number;query?:string}){
+export default function PublicSongs({songs,error,retry,limit,query=''}:{songs:PublicSong[]|null;error?:string;retry?:()=>void;limit?:number;query?:string}){
+ if(error)return <div className="gen-error public-error" role="alert">{error}<button onClick={retry}>Try again</button></div>;
  if(songs===null)return <SongSkeletons view="cards" count={limit??5} label="Loading shared songs…"/>;
  const q=query.trim().toLowerCase();
  const shown=songs.filter(s=>!q||[s.title,s.caption,s.creator.handle,s.creator.name||''].join(' ').toLowerCase().includes(q)).slice(0,limit);
- if(!shown.length)return <p className="gen-empty">{q?'No shared songs match that.':'Nothing shared yet. Make a song, then switch it to Public to show it here.'}</p>;
+ if(!shown.length)return <p className="gen-empty" role="status">{q?'No matches. Try another title, style or creator.':'Nothing shared yet. Make a song, then switch it to Public to show it here.'}</p>;
  return <ul className="pub-grid">{shown.map(s=><Card key={keyOf(s)} song={s}/>)}</ul>;
 }

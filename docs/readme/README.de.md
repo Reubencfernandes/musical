@@ -125,9 +125,9 @@ Voraussetzungen, Anmeldung, der Aufbau der Bibliothek, Entwicklungshinweise und 
 <a name="chrome-extension-youtube-to-score"></a>
 ## Chrome-Erweiterung: YouTube to Score
 
-Nimm einen Teil eines YouTube-Videos auf und bekomm ihn als Noten zurück, oder als Notennamen in Buchstaben
-(C D E…) für alle, die keine Notenlinien lesen: SheetSage2 schreibt Melodie und Akkorde, und die
-Erweiterung setzt sie als Klaviersatz, Leadsheet oder Buchstaben, die zum Video mitlaufen.
+Nimm einen Teil eines YouTube-Videos auf und bekomm ihn als Noten zurück, mit dem Buchstabennamen jeder
+Note (C D E…) darunter für alle, die Notenlinien noch lernen: SheetSage2 schreibt Melodie und Akkorde, und
+die Erweiterung setzt sie als Klaviersatz oder Leadsheet, das zum Video mitläuft.
 
 <p align="center">
   <img src="../images/extension-panel.png" width="300" alt="Die Seitenleiste der Erweiterung neben einem YouTube-Video: eine gepunktete Zeitleiste mit dem gewählten Teil, Start- und Endzeit, einer Kapitelauswahl und der Schaltfläche Record">
@@ -179,20 +179,20 @@ bleiben erhalten.
    an SheetSage2. Das dauert meist unter einer Minute (länger, wenn der Space erst aufwachen muss). Das
    Ergebnis wird mit der Aufnahme gespeichert und übersteht so den 24-Stunden-Dateicache des Space.
 5. **Lesen, abspielen und herunterladen.**
-   - **Sheet music oder Letters**: der Schalter über den Noten. **Letters** schreibt die Melodie Takt für
-     Takt als Notennamen, mit den Akkorden darüber, einer Linie unter jeder Note für ihre Dauer und einem
-     Punkt darüber oder darunter für eine höhere oder tiefere Oktave. Die Erweiterung merkt sich deine Wahl
-     für neue Aufnahmen.
+   - **Letters**: das Häkchen über den Noten schreibt unter jede Note ihren Buchstabennamen (C, F♯, B♭…),
+     so wie sie in der Tonart klingt. Unter einem Akkord der linken Hand stehen seine Töne von unten nach
+     oben, der tiefe Basston in einer eigenen Zeile darunter. Anfangs ist es nicht gesetzt, die Noten bleiben
+     also schlicht, bis du es setzt; die Erweiterung merkt sich deine Wahl.
    - **Score settings → Layout**: **Piano** (die Melodie in der rechten Hand über einer linken Hand aus den
      Akkorden) oder **Lead sheet** (Melodie mit Akkordsymbolen). **Key** transponiert um bis zu sechs
      Halbtöne; Titel und Interpret stammen aus dem Video und lassen sich bearbeiten.
-   - **Play** folgt der Aufnahme Takt für Takt, bei den Buchstaben Note für Note; klick auf einen beliebigen
-     Takt, um von dort zu spielen. **With video** spielt das YouTube-Video im Takt mit den Noten ab, und
+   - **Play** folgt der Aufnahme Takt für Takt und färbt jede klingende Note samt Buchstaben rot;
+     klick auf einen beliebigen Takt, um von dort zu spielen. **With video** spielt das YouTube-Video im Takt mit den Noten ab, und
      **Hear** wählt, was du hörst: **Piano** (Video stumm), **Both** oder **Song** (nur das Video, die Takte
      leuchten trotzdem auf).
    - **Download** bietet die gesetzten Noten als PDF und MusicXML (für MuseScore, Finale, Sibelius oder
-     Dorico), die Buchstaben-Noten als Text sowie MIDI, ABC und PDF von SheetSage2 selbst. **Print** druckt
-     nur die Seiten (oder die Buchstaben), und **MP3** speichert die Aufnahme.
+     Dorico) sowie MIDI, ABC und PDF von SheetSage2 selbst; das PDF trägt die Buchstaben, wenn sie an sind.
+     **Print** druckt nur die Seiten, und **MP3** speichert die Aufnahme.
 6. **Finde Aufnahmen wieder** über **Captures** in der oberen Leiste der Seitenleiste, oder öffne eine mit
    dem Pfeil daneben in voller Größe. Jede lässt sich neu transkribieren oder löschen.
 

@@ -3,15 +3,13 @@ import 'package:flutter/material.dart';
 import '../api/engine.dart';
 import '../api/errors.dart';
 import '../services.dart';
+import '../songs/generate_screen.dart' show writeLyrics;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 
 enum AiAction {
-  restyle('Restyle', 'Keep the selection’s structure and change its sound.', 'restyle'),
-  rewrite('Rewrite', 'Write the selected stretch again, in context.', 'rewrite'),
-  extend('Extend', 'Continue the selected clip past its end.', 'extend'),
-  cover('Cover', 'YuE2 reads the tune and performs it in a new style.', 'cover'),
-  part('Add instrument', 'One instrument at a time, written to the project’s beat and chords.', 'part'),
+  cover('Cover', 'ACE Music V1 Flash reads the tune and performs it in a new style.', 'cover'),
+  part('Add instrument', 'Generate a part featuring your chosen instrument.', 'part'),
   instrumental('Instrumental', 'A backing track or instrumental at the playhead.', 'instrumental'),
   song('Song', 'A song with (synthetic) vocals at the playhead.', 'song');
 
@@ -47,8 +45,8 @@ class _AiSheet extends StatefulWidget {
 class _AiSheetState extends State<_AiSheet> {
   final _style = TextEditingController(), _lyrics = TextEditingController();
   late Model _model = supports[widget.action.task]!.first;
-  double _change = 0.5, _variance = 0.5, _seconds = 20, _duration = 60, _strength = 0.45;
-  bool _sing = true, _keepHarmony = true, _follow = true;
+  double _duration = 60;
+  bool _sing = false, _keepHarmony = false, _follow = true, _writing = false;
   String _instrument = 'drums';
   String _error = '';
 
@@ -64,13 +62,6 @@ class _AiSheetState extends State<_AiSheet> {
     final style = _style.text.trim(), lyrics = _lyrics.text.trim();
     try {
       switch (widget.action) {
-        case AiAction.restyle:
-          if (style.isEmpty) throw const KikuException('Describe the style to move towards.');
-          studio.restyle(style: style, change: _change, lyrics: lyrics, model: _model);
-        case AiAction.rewrite:
-          studio.rewrite(style: style, variance: _variance, lyrics: lyrics, model: _model);
-        case AiAction.extend:
-          studio.extend(style: style, seconds: _seconds, lyrics: lyrics, model: _model);
         case AiAction.cover:
           studio.cover(style: style, lyrics: lyrics, sing: _sing, keepHarmony: _keepHarmony);
         case AiAction.part:
@@ -80,7 +71,6 @@ class _AiSheetState extends State<_AiSheet> {
             style: style,
             follow: _follow && !studio.isEmpty,
             duration: _duration,
-            strength: _strength,
             model: _model,
           );
         case AiAction.instrumental:
@@ -146,13 +136,37 @@ class _AiSheetState extends State<_AiSheet> {
                 labelText: action == AiAction.part ? 'Style (optional)' : 'Style',
                 alignLabelWithHint: true,
                 hintText: switch (action) {
-                  AiAction.restyle => 'e.g. lo-fi jazz trio, brushed drums, warm upright bass',
                   AiAction.cover => 'e.g. soulful female vocal, gospel choir, Rhodes piano',
                   AiAction.part => 'e.g. tight funk groove, muted guitar',
                   _ => 'Genre, mood, instruments, texture',
                 },
               ),
             ),
+            if (showLyrics && (action == AiAction.song || _sing))
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _writing
+                      ? null
+                      : () async {
+                          if (_style.text.trim().isEmpty) return setState(() => _error = 'Describe the sound first, then Kiku can write words for it.');
+                          setState(() {
+                            _writing = true;
+                            _error = '';
+                          });
+                          try {
+                            final words = await writeLyrics(context, _style.text.trim());
+                            if (mounted) setState(() => _lyrics.text = words);
+                          } catch (e) {
+                            if (mounted) setState(() => _error = describe(e));
+                          } finally {
+                            if (mounted) setState(() => _writing = false);
+                          }
+                        },
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: Text(_writing ? 'Writing…' : 'Write lyrics for me'),
+                ),
+              ),
             if (showLyrics)
               TextField(
                 controller: _lyrics,
@@ -161,9 +175,6 @@ class _AiSheetState extends State<_AiSheet> {
                 maxLength: 4000,
                 decoration: InputDecoration(labelText: lyricsLabel, alignLabelWithHint: true, hintText: '[verse]\n…\n\n[chorus]\n…'),
               ),
-            if (action == AiAction.restyle) _slider('How much to change', _change, 0.1, 0.9, (v) => _change = v),
-            if (action == AiAction.rewrite) _slider('Variation', _variance, 0.1, 1, (v) => _variance = v),
-            if (action == AiAction.extend) _slider('Add', _seconds, 5, 40, (v) => _seconds = v, divisions: 35, show: (v) => '${v.round()} s'),
             if (action == AiAction.cover) ...[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -175,7 +186,7 @@ class _AiSheetState extends State<_AiSheet> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Keep the chords'),
-                subtitle: const Text('Off: YuE2 may reharmonise.'),
+                subtitle: const Text('Off: ACE Music V1 Flash may reharmonise.'),
                 value: _keepHarmony,
                 onChanged: (v) => setState(() => _keepHarmony = v),
               ),
@@ -190,7 +201,6 @@ class _AiSheetState extends State<_AiSheet> {
                   onChanged: (v) => setState(() => _follow = v),
                 ),
               if (studio.isEmpty || !_follow) _slider('Length', _duration, 5, 240, (v) => _duration = v, divisions: 47, show: (v) => '${v.round()} s'),
-              _slider('How closely to follow', _strength, 0.2, 0.8, (v) => _strength = v),
             ],
             if (action == AiAction.instrumental) _slider('Length', _duration, 10, 240, (v) => _duration = v, divisions: 46, show: (v) => '${v.round()} s'),
             if (models.length > 1) ...[

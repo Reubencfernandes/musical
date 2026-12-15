@@ -26,7 +26,7 @@ export const LIBRARY='kiku-ai-library';
 export class NeedsStorage extends Error{constructor(){super('Allow Kiku AI to save to your Hugging Face account.');}}
 
 export type Song={id:string;title:string;caption:string;lyrics:string;instrumental:boolean;model:string;seed?:number;duration:number;createdAt:string;meta?:Meta;idea?:string;
- /** The model that painted the artwork: DreamLite on older songs, Z-Image Turbo since. */
+ /** The model that painted the artwork: DreamLite on the oldest songs, then Z-Image Turbo, and FLUX 3 Image Klein since 2026-12-15. */
  cover?:{model:string;license:string;seed?:number};
  /** Shared on Explore, from the user's public kiku-ai-shared dataset (lib/shared). */
  public?:boolean;

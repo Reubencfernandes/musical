@@ -1,12 +1,13 @@
-# ZeroGPU's supported torch, as on the Kiku ACE-Step 1.5 Space.
+# ZeroGPU's supported torch, as before.
 torch==2.9.1
 torchvision==0.24.1
-# ZImagePipeline ships in diffusers releases since 0.36.
-diffusers==0.40.0
-# diffusers 0.40 needs huggingface-hub >= 1.23, which only transformers 5 accepts.
-transformers==5.17.0
-huggingface-hub>=1.23.0,<2.0
+# FLUX 3 Image Klein's modular pipeline ships in diffusers releases since 0.42.
+diffusers==0.43.0
+# diffusers 0.43 needs huggingface-hub >= 1.32; Qwen3-VL (the text encoder) needs transformers 5.
+transformers==5.20.2
+huggingface-hub>=1.32.0,<2.0
 accelerate>=1.12.0
+safetensors>=0.8.0
 gradio==6.2.0
 spaces
 pillow

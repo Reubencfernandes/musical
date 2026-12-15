@@ -11,7 +11,6 @@
  --accent: #fb5729;
  --blue: var(--accent);
  --yellow: var(--accent);
- --sans: Arial,Helvetica,sans-serif;
 }
 
 :root[data-theme=light] {
@@ -31,7 +30,7 @@
 body {
  @apply m-0 text-ink;
  background: var(--paper);
- font: 16px var(--sans);
+ font: 16px/1.35 var(--sans);
  -webkit-font-smoothing: antialiased;
  transition: background .25s,color .25s;
 }

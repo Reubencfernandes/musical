@@ -558,108 +558,37 @@ class StudioController extends ChangeNotifier {
     });
   }
 
-  /// Restyle: keep the selection's structure while the prompt changes its sound.
-  void restyle({required String style, required double change, required String lyrics, required Model model}) {
-    final snapshot = project, target = targetNow();
-    _run('Restyle · ${model.label}', target.start, target.end, (cancel, job) async {
+  void transcribe() {
+    final snapshot = project, target = targetNow(max: _scoreMax);
+    _run('SheetSage2', target.start, target.end, (cancel, job) async {
       final audio = await _source(snapshot, target);
-      final result = await _job('remix', {'style': style, 'change': change, 'lyrics': lyrics, 'meta': '{}'}, job, cancel, audio: audio, model: model);
-      final full = await _load(result['audio'], cancel);
-      _place(
-        label: 'Restyle',
-        snapshot: snapshot,
-        target: target,
-        at: target.start,
-        items: [_Placed('Restyled', full.slice(0, math.min(full.duration, target.length)))],
-        replace: true,
-        model: model.label,
-        style: style,
-        report: (result['report'] as Map?)?.cast<String, dynamic>(),
-        status: result['status']?.toString(),
-      );
-    });
-  }
-
-  /// Rewrite just the selected stretch, in context: a few seconds either side go with it.
-  void rewrite({required String style, required double variance, required String lyrics, required Model model}) {
-    final snapshot = project;
-    // ACE-Step 1.5 repaints regions of 3 to 90 seconds.
-    final target = model == Model.ace15 ? targetNow(min: 3, max: 90) : targetNow(min: 1);
-    final from = target.clips.map((c) => c.start).reduce(math.min), to = target.clips.map((c) => c.end).reduce(math.max);
-    var lo = math.max(from, target.start - 8), hi = math.min(to, target.end + 8);
-    if (hi - lo < 3) {
-      lo = math.max(0.0, math.min(lo, target.end - 3));
-      hi = math.max(hi, lo + 3);
-    }
-    if (hi - lo > _maxSeconds) throw const KikuException('Select four minutes or less.');
-    _run('Rewrite · ${model.label}', target.start, target.end, (cancel, job) async {
-      final audio = await _source(snapshot, target, lo, hi);
-      final result = await _job('repaint', {
-        'style': style,
-        'lyrics': lyrics,
-        'start': target.start - lo,
-        'end': target.end - lo,
-        'variance': variance,
-        'meta': '{}',
-      }, job, cancel, audio: audio, model: model);
-      final full = await _load(result['audio'], cancel);
-      _place(
-        label: 'Rewrite',
-        snapshot: snapshot,
-        target: target,
-        at: target.start,
-        items: [_Placed('Rewritten', full.slice(target.start - lo, target.end - lo))],
-        replace: true,
-        model: model.label,
-        style: style,
-        report: (result['report'] as Map?)?.cast<String, dynamic>(),
-        status: result['status']?.toString(),
-      );
-    });
-  }
-
-  /// Continue one clip past its end.
-  void extend({required String style, required double seconds, required String lyrics, required Model model}) {
-    final snapshot = project, target = targetNow(max: 200);
-    final clip = target.sole;
-    if (target.range != null || clip == null) throw const KikuException('Select one clip to extend.');
-    final original = buffers[clip.buffer];
-    if (original == null) throw const KikuException('The original audio is unavailable.');
-    _run('Extend · ${model.label}', clip.start, clip.end + seconds, (cancel, job) async {
-      final audio = await _source(snapshot, target);
-      final result = await _job('extend', {'style': style, 'seconds': seconds, 'lyrics': lyrics}, job, cancel, audio: audio, model: model);
-      final full = await _load(result['audio'], cancel);
-      final join = math.max(0.5, clip.duration - 0.3);
-      if (full.duration <= join) throw const KikuException('The model did not return a continuation.');
-      final kept = original.slice(clip.offset, clip.offset + clip.duration);
-      final joined = await _spliceOf(kept, join, full.slice(join, full.duration));
+      final result = await _job('score', {'words': false}, job, cancel, audio: audio);
+      final notes = await engine.noteTimes(result, cancel);
+      final seconds = target.end - target.start;
+      final pcm = await Isolate.run(() => renderMelody(notes, seconds));
       cancel.check();
-      _place(
-        label: 'Extend',
-        snapshot: snapshot,
-        target: target,
-        at: clip.start,
-        items: [_Placed('Extended', joined)],
-        replace: true,
-        model: model.label,
-        style: style,
-        status: result['status']?.toString(),
-      );
+      if (target.clips.any((c) => !project.clips.any((n) => n.id == c.id && n.start == c.start &&
+          n.offset == c.offset && n.duration == c.duration && n.buffer == c.buffer))) {
+        throw const KikuException('The selection changed. Transcribe again.');
+      }
+      _place(label: 'Transcription', snapshot: snapshot, target: target, at: target.start,
+        items: [_Placed('SheetSage2 · Melody', pcm)], replace: false, model: 'SheetSage2',
+        style: '', abc: result['abc'] as String);
     });
   }
 
-  /// Perform the selection's tune in a new style with YuE2.
+  /// Perform the selection's tune in a new style with ACE Music V1 Flash.
   void cover({required String style, required String lyrics, required bool sing, required bool keepHarmony}) {
     final snapshot = project, target = targetNow(max: _scoreMax);
     final label = sing ? 'AI cover' : 'Instrumental cover';
-    _run('Cover · YuE2', target.start, target.end, (cancel, job) async {
+    _run('Cover · ACE Music V1 Flash', target.start, target.end, (cancel, job) async {
       final audio = await _source(snapshot, target);
       final result = await _job('cover', {
         'style': style,
         'lyrics': lyrics,
         'voice': sing ? 'sing' : 'play',
         'harmony': keepHarmony ? 'keep' : 'free',
-      }, job, cancel, audio: audio, model: Model.yue2);
+      }, job, cancel, audio: audio, model: Model.flash);
       final pcm = await _load(result['audio'], cancel);
       _place(
         label: label,
@@ -667,8 +596,8 @@ class StudioController extends ChangeNotifier {
         target: target,
         at: target.start,
         items: [_Placed(label, pcm)],
-        replace: true,
-        model: 'YuE2',
+        replace: sing,
+        model: 'ACE Music V1 Flash',
         style: style,
         lyrics: result['lyrics']?.toString(),
         abc: result['abc']?.toString(),
@@ -720,7 +649,6 @@ class StudioController extends ChangeNotifier {
     required String style,
     required bool follow,
     required double duration,
-    required double strength,
     required Model model,
   }) {
     final snapshot = project, end = snapshot.end, playhead = position.value;
@@ -741,7 +669,6 @@ class StudioController extends ChangeNotifier {
         'bpm': snapshot.chords.isNotEmpty || !following ? snapshot.bpm : 0,
         'key': snapshot.key,
         'duration': duration,
-        'strength': strength,
       }, job, cancel, audio: audio, model: model);
       final pcm = await _load(result['audio'], cancel);
       _place(
@@ -812,4 +739,20 @@ Future<Pcm> _mixOf(Project project, Map<String, Pcm> store, double start, double
 Future<Uint8List> _mixWavOf(Project project, Map<String, Pcm> store, double start, double end) =>
     Isolate.run(() => encodeWav(renderMix(project, store, start: start, end: end)));
 
-Future<Pcm> _spliceOf(Pcm kept, double join, Pcm tail) => Isolate.run(() => Pcm.splice(kept, join, tail, 0.3));
+
+Pcm renderMelody(List<dynamic> notes, double seconds) {
+  final pcm = Pcm.silent(seconds, channels: 1);
+  var played = false;
+  for (final row in notes.cast<List<dynamic>>()) {
+    final start = ((row[0] as num) * projectRate).round().clamp(0, pcm.frames);
+    final end = ((row[1] as num) * projectRate).round().clamp(0, pcm.frames);
+    final phase = 2 * math.pi * 440 * math.pow(2, ((row[2] as num) - 69) / 12) / projectRate;
+    for (var i = start; i < end; i++) {
+      played = true;
+      final gain = math.min(1.0, math.min((i-start)/220, (end-i)/880));
+      pcm.samples[i] += (4400 * gain * math.sin(phase * (i-start))).round();
+    }
+  }
+  if (!played) throw const KikuException('No playable notes were found.');
+  return pcm;
+}

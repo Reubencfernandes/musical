@@ -1,5 +1,7 @@
 # Kiku music generation on Modal
 
+The active web and mobile clients use [ACE Music V1 Flash](FLASH.md). The older worker instructions below are for historical deployments.
+
 Deployment of Kiku's existing ACE-Step 1.5 backend. The deployment
 uses the same vendored model runtime and task adapters as `../kiku-acestep15-space`.
 The web app routes ACE-Step 1.5 tasks through its authenticated `/api/modal/jobs`

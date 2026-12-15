@@ -216,7 +216,7 @@ function renderBar(bar:Bar,voice:Voice,grid:number,shift:number,lead:boolean){
  return out;
 }
 
-export function engrave(text:string){
+export function engrave(text:string,barsPerLine=4){
  const {header,grid,bars,vocal,ins}=parseNative(text);
  // Chords and section names ride on the first staff shown.
  const parts=[vocal.notes.length||!ins.notes.length?{name:'Vocal',voice:vocal}:null,ins.notes.length?{name:'Ins',voice:ins}:null]
@@ -237,7 +237,7 @@ export function engrave(text:string){
  // every voice's line states its key.
  for(let first=0;first<bars.length;){
   let last=first+1;
-  while(last<bars.length&&last-first<4&&!bars[last].sections.length
+  while(last<bars.length&&last-first<barsPerLine&&!bars[last].sections.length
    &&bars[last].meter.join()===bars[first].meter.join()&&bars[last].key===bars[first].key)last++;
   const meterChanged=first>0&&bars[first-1].meter.join()!==bars[first].meter.join();
   parts.forEach(({name},index)=>{

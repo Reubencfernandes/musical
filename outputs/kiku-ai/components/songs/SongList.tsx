@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {useState} from 'react';
-import {Download,Pause,Play,SlidersHorizontal,Trash2,X,Check,CloudOff,ImagePlus,Globe,Lock,ScrollText,Pencil} from 'lucide-react';
+import {Download,Pause,Play,SlidersHorizontal,Trash2,X,Check,CloudOff,ImagePlus,Globe,Lock,ScrollText,Pencil,Ellipsis} from 'lucide-react';
 import SongArt from './SongArt';
 import LyricsDialog from './LyricsDialog';
 import {usePlayer} from '@/components/shell/Player';
@@ -11,7 +11,7 @@ import {Skeleton} from '@/components/Skeleton';
 
 const clock=(s:number)=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 /** A song's model by name; ACE-Step 1.5 is no longer offered, but songs made with it keep its name. */
-export const label=(model:string)=>model==='ace15'?'ACE-Step 1.5':model==='yue2'||model==='ace1'?modelLabel(model):model;
+export const label=(model:string)=>model==='ace15'?'ACE-Step 1.5':model==='flash'?modelLabel(model):model==='yue2'?'YuE2':model==='ace1'?'ACE-Step':model;
 /** A song's own page, which works for anyone once it is public and for its owner always. */
 export const songPath=(handle:string,id:string)=>`/song/${encodeURIComponent(handle)}/${encodeURIComponent(id)}`;
 
@@ -31,6 +31,7 @@ type RowProps={item:Item;audioUrl:(item:Item)=>Promise<string>;remove:(item:Item
  /** The owner's handle: a saved song's title then opens its page. The pencil renames it in place either way. */
  owner?:string};
 export function SongRow({item,audioUrl,remove,rename,paint,painting=false,share,sharing=false,owner}:RowProps){
+ const [expanded,setExpanded]=useState(false);
  const player=usePlayer(),[confirming,setConfirming]=useState(false),[editing,setEditing]=useState(false),[title,setTitle]=useState(item.title),[reading,setReading]=useState(false);
  const active=player.current?.id===item.id,playing=active&&player.playing;
  const startRename=()=>{setTitle(item.title);setEditing(true);};
@@ -53,18 +54,21 @@ export function SongRow({item,audioUrl,remove,rename,paint,painting=false,share,
   </div>
   <span className="song-time">{clock(item.duration)}</span>
   <div className="song-actions">
-   {confirming?<><span className="confirm-text">Delete?</span><button onClick={()=>{setConfirming(false);remove(item);}} aria-label="Delete for good"><Check size={15}/></button><button onClick={()=>setConfirming(false)} aria-label="Keep it"><X size={15}/></button></>
-    :<><button onClick={startRename} aria-label={`Rename ${item.title}`} title="Rename"><Pencil size={15}/></button>
-     <button onClick={()=>setReading(true)} aria-label="Lyrics" title="Lyrics"><ScrollText size={15}/></button>
+   <button onClick={()=>void download()} aria-label="Download MP3" title="Download MP3"><Download size={16}/></button>
+   {item.saved?<a href={`/studio?song=${encodeURIComponent(item.id)}`} aria-label="Open in the studio" title="Open in the studio"><SlidersHorizontal size={16}/></a>
+    :<button disabled title="Save it to your library to open it in the studio" aria-label="Open in the studio"><SlidersHorizontal size={16}/></button>}
+   <button aria-label={`More actions for ${item.title}`} title="More actions" aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setConfirming(false);}}><Ellipsis size={18}/></button>
+  </div>
+  {expanded&&<div className="song-actions song-more">
+   {confirming?<><span className="confirm-text">Delete this song?</span><button onClick={()=>{setConfirming(false);remove(item);}} aria-label="Delete for good"><Check size={15}/> Delete</button><button onClick={()=>setConfirming(false)} aria-label="Keep it"><X size={15}/> Cancel</button></>
+    :<><button onClick={startRename} aria-label={`Rename ${item.title}`} title="Rename"><Pencil size={15}/> Rename</button>
+     <button onClick={()=>setReading(true)} aria-label="Lyrics" title="Lyrics"><ScrollText size={15}/> Lyrics</button>
      {share&&<button onClick={()=>share(item,!item.public)} disabled={sharing||!item.saved} aria-pressed={!!item.public}
       aria-label={item.public?'Make private':'Make public'} title={sharing?'Updating…':!item.saved?'Save it to your library to share it':item.public?'Public on Explore. Make private':'Private. Make public on Explore'}>
-      {sharing?<span className="spinner"/>:item.public?<Globe size={15}/>:<Lock size={15}/>}</button>}
-     {paint&&<button onClick={()=>paint(item)} disabled={painting} aria-label={item.cover?'New cover art':'Make cover art'} title={painting?'Making cover art…':item.cover?'New cover art':'Make cover art'}>{painting?<span className="spinner"/>:<ImagePlus size={15}/>}</button>}
-     <button onClick={()=>void download()} aria-label="Download MP3" title="Download MP3"><Download size={15}/></button>
-     {item.saved?<a href={`/studio?song=${encodeURIComponent(item.id)}`} aria-label="Open in the studio" title="Open in the studio"><SlidersHorizontal size={15}/></a>
-      :<button disabled title="Save it to your library to open it in the studio" aria-label="Open in the studio"><SlidersHorizontal size={15}/></button>}
-     <button onClick={()=>setConfirming(true)} aria-label="Delete" title="Delete"><Trash2 size={15}/></button></>}
-  </div>
+      {sharing?<span className="spinner"/>:item.public?<Lock size={15}/>:<Globe size={15}/>}{item.public?'Make private':'Make public'}</button>}
+     {paint&&<button onClick={()=>paint(item)} disabled={painting}>{painting?<span className="spinner"/>:<ImagePlus size={15}/>}{painting?'Making art…':item.cover?'New cover art':'Make cover art'}</button>}
+     <button onClick={()=>setConfirming(true)} aria-label="Delete" title="Delete"><Trash2 size={15}/> Delete</button></>}
+  </div>}
   {reading&&<LyricsDialog song={item} close={()=>setReading(false)}/>}
  </li>;
 }

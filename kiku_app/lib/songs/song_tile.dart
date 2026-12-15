@@ -85,6 +85,7 @@ class SongTile extends StatelessWidget {
                   id: song.id,
                   size: 56,
                   cover: item.cover,
+                  painting: services.songs.painting.contains(song.id),
                   child: Center(
                     child: DecoratedBox(
                       decoration: BoxDecoration(color: Colors.black.withValues(alpha: active ? .45 : .25), shape: BoxShape.circle),
@@ -128,9 +129,8 @@ class SongTile extends StatelessWidget {
                 Text(formatClock(song.duration), style: TextStyle(fontSize: 12, color: colors.muted)),
                 PopupMenuButton<String>(
                   tooltip: 'More',
-                  icon: services.songs.painting.contains(song.id)
-                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.more_vert_rounded),
+                  // A cover being painted shows on the art itself, not as a spinner here.
+                  icon: const Icon(Icons.more_vert_rounded),
                   onSelected: (choice) async {
                     try {
                       switch (choice) {
@@ -189,6 +189,7 @@ class MakingTile extends StatelessWidget {
           SongArt(
             id: making.id,
             size: 56,
+            painting: !failed,
             child: failed
                 ? const Icon(Icons.error_outline_rounded, color: Colors.white)
                 : const Center(child: ActivityWave(width: 42, height: 30, color: Colors.white)),

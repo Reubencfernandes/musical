@@ -11,7 +11,8 @@ import {SongsProvider} from '@/components/songs/useSongs';
 
 export type Section='explore'|'home'|'generate'|'library'|'song';
 const NAV=[
- {id:'explore',href:'/',label:'Explore',icon:Compass},{id:'home',href:'/home',label:'Home',icon:House},
+ {id:'explore',href:'/',label:'Explore',icon:Compass},
+ {id:'home',href:'/home',label:'Home',icon:House},
  {id:'generate',href:'/generate',label:'Generate',icon:AudioLines},
  {id:'studio',href:'/studio',label:'Studio',icon:SlidersHorizontal},{id:'score',href:'/score',label:'Score',icon:FileMusic},
  {id:'library',href:'/library',label:'Library',icon:Library},
@@ -31,10 +32,10 @@ export default function AppShell({children}:{children:React.ReactNode}){
  const {user,signOut}=useSession(),pathname=usePathname();
  return <SongsProvider user={user}><PlayerProvider key={user?.id??'guest'}><div className="hub">
   <nav className="hub-nav" aria-label="Kiku AI">
-   <Logo className="hub-logo" size={26}/>
-   <ul>{NAV.map(item=>{const Icon=item.icon,content=<><Icon size={17}/><span>{item.label}</span></>;
+   <Logo className="hub-logo" size={34}/>
+   <ul>{NAV.map(item=>{const Icon=item.icon,content=<><Icon size={19}/><span>{item.label}</span></>;
     // Entering the editors starts a document so their recording/job unload guards also cover Back.
-    return <li key={item.id}>{item.id==='studio'||item.id==='score'?<a href={item.href}>{content}</a>
+    return <li key={item.id} className={'nav-'+item.id}>{item.id==='studio'||item.id==='score'?<a href={item.href}>{content}</a>
      :<Link href={item.href} aria-current={pathname===item.href?'page':undefined}>{content}</Link>}</li>;})}</ul>
    {user?<div className="hub-account"><Avatar handle={user.handle} src={user.avatar}/><span className="hub-handle" title={user.fullname||user.handle}>{user.handle}</span>
     <button onClick={()=>void signOut()} aria-label="Sign out" title="Sign out"><LogOut size={15}/></button></div>:<GuestAccount/>}

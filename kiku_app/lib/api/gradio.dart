@@ -114,6 +114,7 @@ class GradioClient {
     List<dynamic> data, {
     required void Function(String) status,
     String waiting = 'Waiting for an available GPU…',
+    void Function(List<dynamic> value)? onData,
   }) async {
     final name = endpoint.replaceFirst(RegExp(r'^/'), '');
     String? eventId;
@@ -146,6 +147,7 @@ class GradioClient {
           final value = _parse(event.data);
           if (value is List) {
             last = value;
+            onData?.call(value);
             if (value.isNotEmpty && value.first is String && (value.first as String).isNotEmpty) status(value.first as String);
           }
         case 'complete':

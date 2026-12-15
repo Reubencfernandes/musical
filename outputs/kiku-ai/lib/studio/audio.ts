@@ -1,6 +1,7 @@
 import {type Clip,type Project,audible,clipEnd} from './model';
+import {type Chain,fxChain,hasFx} from './fx';
 
-/** Rate for audio sent to the engine. ACE-Step works at 44.1 kHz, so more would only cost upload time. */
+/** Rate for audio sent to the engine. Keep analysis uploads at 44.1 kHz. */
 export const RENDER_RATE=44100;
 const FADE=0.04;
 
@@ -100,7 +101,10 @@ export async function renderMix(project:Project,buffers:Store,options:RenderOpti
   const gain=offline.createGain(),pan=offline.createStereoPanner();
   gain.gain.value=options.mixer===false?1:track.volume*(chosen||audible(project,track)?1:0);
   pan.pan.value=options.mixer===false?0:track.pan;
-  gain.connect(pan).connect(out);buses.set(track.id,gain);
+  // Effects are part of the sound, so they render even when the mixer is ignored.
+  if(hasFx(track.fx)){const chain=fxChain(offline,track.fx!,project.bpm);gain.connect(chain.input);chain.output.connect(pan);}
+  else gain.connect(pan);
+  pan.connect(out);buses.set(track.id,gain);
  }
  for(const clip of project.clips){
   if(chosen?!chosen.has(clip.id):clip.muted)continue;
@@ -121,7 +125,7 @@ function schedule(ctx:BaseAudioContext,clip:Clip,buffer:AudioBuffer|undefined,bu
  return source;
 }
 
-type Bus={gain:GainNode;pan:StereoPannerNode;meter:AnalyserNode};
+type Bus={gain:GainNode;pan:StereoPannerNode;meter:AnalyserNode;chain:Chain|null};
 
 /**
  * Real-time playback through a small mixer: a gain, pan and meter per track
@@ -136,6 +140,7 @@ export class Player{
  private anchor=0;private startedAt=0;
  playing=false;
  private scratch=new Float32Array(2048);
+ private volume=1;
 
  context(){
   if(!this.ctx){
@@ -148,16 +153,22 @@ export class Player{
  }
 
  /** Bring the mixer nodes in line with the project's tracks. */
- mix(project:Project,masterVolume=1){
-  const ctx=this.context();
-  for(const [id,bus] of this.buses)if(!project.tracks.some(t=>t.id===id)){bus.gain.disconnect();bus.pan.disconnect();this.buses.delete(id);}
+ mix(project:Project,masterVolume=this.volume){
+  const ctx=this.context();this.volume=masterVolume;
+  for(const [id,bus] of this.buses)if(!project.tracks.some(t=>t.id===id)){bus.gain.disconnect();bus.chain?.dispose();bus.pan.disconnect();this.buses.delete(id);}
   for(const track of project.tracks){
    let bus=this.buses.get(track.id);
    if(!bus){
     const gain=ctx.createGain(),pan=ctx.createStereoPanner(),meter=ctx.createAnalyser();meter.fftSize=2048;
     gain.connect(pan);pan.connect(meter);pan.connect(this.master!);
-    bus={gain,pan,meter};this.buses.set(track.id,bus);
+    bus={gain,pan,meter,chain:null};this.buses.set(track.id,bus);
    }
+   // Effects sit between the fader and the pan. The chain is made when a track first gets
+   // effects and removed when it has none; in between, its settings just move.
+   const wanted=hasFx(track.fx);
+   if(wanted&&!bus.chain){bus.gain.disconnect();bus.chain=fxChain(ctx,track.fx!,project.bpm);bus.gain.connect(bus.chain.input);bus.chain.output.connect(bus.pan);}
+   else if(!wanted&&bus.chain){bus.gain.disconnect();bus.chain.dispose();bus.chain=null;bus.gain.connect(bus.pan);}
+   else if(wanted)bus.chain!.update(track.fx!,project.bpm);
    bus.gain.gain.setTargetAtTime(track.volume*(audible(project,track)?1:0),ctx.currentTime,0.01);
    bus.pan.pan.setTargetAtTime(track.pan,ctx.currentTime,0.01);
   }
@@ -195,6 +206,12 @@ export class Player{
  position(){
   if(!this.playing||!this.ctx)return this.anchor;
   return this.anchor+Math.max(0,this.ctx.currentTime-this.startedAt);
+ }
+
+ /** Where live notes for a track go in: its channel, so they get its fader, effects and pan. */
+ input(project:Project,track:string){
+  if(!this.buses.has(track))this.mix(project);
+  return this.buses.get(track)?.gain??this.master!;
  }
 
  /** Seconds between scheduling a sound and hearing it, for placing recorded takes. */

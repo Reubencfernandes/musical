@@ -1,3 +1,6 @@
+import type {Instrument,Note} from './instruments';
+import type {Fx} from './fx';
+
 /**
  * The studio's project: tracks holding clips, each clip a window onto an
  * immutable audio buffer. Buffers are never edited in place — an edit makes a
@@ -11,7 +14,13 @@
  * them, so trying takes never destroys the original.
  */
 export type Take={id:string;label:string;selected:boolean;source:{tracks:string[];start:number;end:number};hidden:string[];warnings:string[]};
-export type Track={id:string;name:string;color:string;volume:number;pan:number;mute:boolean;solo:boolean;take?:Take};
+/**
+ * A track. An instrument track (`instrument`) plays its clips' notes with one
+ * of the Studio's instruments; its clips are still audio, rendered from those
+ * notes, so editing, mixing and exporting treat every track alike. `fx` are the
+ * channel's effects, on any kind of track.
+ */
+export type Track={id:string;name:string;color:string;volume:number;pan:number;mute:boolean;solo:boolean;take?:Take;instrument?:Instrument;fx?:Fx};
 export type Clip={
  id:string;trackId:string;
  /** Key into the buffer store. */
@@ -21,8 +30,16 @@ export type Clip={
  /** How far into its buffer the clip begins, and how much of it plays. */
  offset:number;duration:number;
  name:string;muted?:boolean;
- score?:{abc:string;lyrics:string;clock?:number[];beats?:number[]};
+ /**
+  * A score for this clip's audio. `from` is where in the buffer it starts (a
+  * transcription of part of a clip), and `shown` draws its notes over the
+  * waveform: a SheetSage2 transcription the user asked for shows, a score a
+  * model wrote alongside its audio stays out of the way until asked for.
+  */
+ score?:{abc:string;lyrics:string;clock?:number[];beats?:number[];from?:number;shown?:boolean};
  generation?:{model:string;style:string;lyrics?:string;seed?:number;createdAt:string;sourceClips:string[];status?:string};
+ /** On an instrument track: the notes its audio was rendered from, in seconds from the buffer's start. */
+ notes?:Note[];
 };
 export type Chord={time:number;name:string};
 export type Project={tracks:Track[];clips:Clip[];bpm:number;key:string;chords:Chord[]};

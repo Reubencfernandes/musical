@@ -5,12 +5,12 @@ colorFrom: red
 colorTo: yellow
 sdk: gradio
 sdk_version: 6.2.0
-python_version: 3.11
+python_version: "3.12"
 app_file: app.py
-short_description: Z-Image Turbo song artwork behind Kiku AI
+short_description: FLUX 3 Image Klein song artwork behind Kiku AI
 models:
-  - Tongyi-MAI/Z-Image-Turbo
-license: apache-2.0
+  - black-forest-labs/flux-3-image-klein
+license: other
 tags:
   - text-to-image
   - zerogpu
@@ -19,19 +19,23 @@ tags:
 # Kiku Art
 
 Paints the cover art for songs made in [Kiku AI](https://reubencf-kiku-ai.hf.space) with
-[Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) (Apache 2.0) on ZeroGPU.
+[FLUX 3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein) on ZeroGPU.
 Kiku AI calls it from the browser with the signed-in user's own token, so each cover counts
 against that user's ZeroGPU allowance.
 
 `/cover` takes a song's title and visual brief/musical style and returns a 768px square WebP
-plus the seed it used. This matches the library's stored size, avoiding a 1024px render
-followed by a resize. The Turbo model retains nine scheduler steps (eight DiT passes)
-and zero guidance; the change reduces pixels by 43.75%, not a measured latency percentage.
-The title becomes a lowercase theme and is never quoted, because Z-Image paints any words it
-is given onto the picture.
+plus the seed it used, the library's stored size.
+
+FLUX 3 Image Klein expects a full scene caption. Black Forest Labs' own prompt upsampler is a
+separate 9B model, so the pipeline's Qwen3-VL-4B text encoder writes the caption instead, with
+the upsampler's published system prompt (downloaded from `flux-3-image-klein-pup` at start-up).
+The distilled checkpoint then paints it in 16 steps without guidance. The title becomes a
+lowercase theme and is never quoted, so it is not painted as lettering.
 
 The existing Qwen3 song writer in Kiku-Engine interprets the song's idea, lyrics, mood and
-setting into a visual scene before this Space paints it. Simple mode includes that brief in
-its existing writing pass; Custom mode uses the engine's `/artwork` endpoint in parallel with
-audio generation. Only the visual brief, title and musical style reach this image service.
-If the writer is unavailable, the app uses the existing title/style fallback.
+setting into a visual scene before this Space paints it. Only the visual brief, title and
+musical style reach this image service.
+
+**Licence and access.** The weights are gated under the FLUX Kommunity License: non-commercial
+use, plus commercial output for qualifying users under US$5M revenue. The Space downloads them
+with its `HF_TOKEN` secret, which must belong to an account that has accepted the licence.

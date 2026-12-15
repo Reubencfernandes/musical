@@ -50,3 +50,6 @@ work/generation-skeleton-*.png
 outputs/youtube-to-score-extension/native/yt_score_host.bat
 outputs/youtube-to-score-extension/native/com.kiku.youtube_to_score.json
 !outputs/youtube-to-score-extension/soundfonts/**
+
+# ITF Free Font License: the font files may not sit in a public repo (get them from Fontshare)
+outputs/kiku-ai/app/fonts/*.woff2

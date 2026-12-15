@@ -1,6 +1,6 @@
 import type {Client} from '@gradio/client';
 import type {Download} from '@/lib/types';
-import {ENGINE,YUE2,JOBS,type Engine,type Input,type Job,type Spec,asFile,explain,route} from '@/lib/jobs';
+import {ENGINE,FLASH,FLASH_SPACE,FLASH_SPACE_LONGEST,JOBS,type Engine,type Input,type Job,type Spec,asFile,explain,num,route,text} from '@/lib/jobs';
 import {encodeWav} from './audio';
 import type {Model} from './models';
 
@@ -9,12 +9,17 @@ export class SignedOut extends Error{}
 
 /** How far a job has got: the engine's own fraction when it reports one, and the queue's estimate of the time left. */
 export type Progress={fraction:number|null;eta:number|null;queue:number|null;running:boolean};
+/** A stretch of a song Flash has just made, as planar 48 kHz float samples, in order. */
+export type Chunk={rate:number;channels:Float32Array[]};
 /**
  * `job` hears the server's ID for a Modal job as soon as it exists, so the
  * caller can keep it and pick the job up again after a refresh (resumeJob).
  * Jobs on the Hugging Face Spaces run in the page itself and have no such ID.
+ * `stream` hears each new stretch of audio while Flash makes the song on ZeroGPU,
+ * and `restart` that anything heard so far is void because the job moved to Modal.
  */
-type Call={signal:AbortSignal;status:(text:string)=>void;progress?:(p:Progress)=>void;job?:(id:string)=>void};
+type Call={signal:AbortSignal;status:(text:string)=>void;progress?:(p:Progress)=>void;job?:(id:string)=>void;
+ stream?:(chunk:Chunk)=>void;restart?:()=>void};
 
 /**
  * Abort with this reason when the page is going away rather than the user
@@ -86,8 +91,8 @@ const backOnline=(signal:AbortSignal)=>new Promise<void>(done=>{
 });
 
 /**
- * YuE2-Turbo falls back to our private Modal GPU, through the authenticated
- * app server, when ZeroGPU cannot serve it. The job lives on the server, not in this connection: when
+ * Flash runs on our private Modal GPU, through the authenticated
+ * app server. The job lives on the server, not in this connection: when
  * Hugging Face's proxy drops the stream, or the browser goes offline, this
  * reattaches and carries on from the last event it saw instead of losing the
  * generation.
@@ -178,7 +183,164 @@ async function followModal<T>(response:Response|null,id:string,{signal,status,pr
  * error) is sent again. Once it is queued it is never resent, so a user is
  * never charged GPU time twice for one click.
  */
-export async function runJob<T>(name:Job,input:Input,{signal,status,progress,job}:Call):Promise<T>{
+export async function runJob<T>(name:Job,input:Input,call:Call):Promise<T>{
+ // Flash runs on ZeroGPU first, on the user's own allowance, and streams. Modal takes over
+ // what the Space cannot make (an edited score, a score plan, changed sampling) and
+ // anything ZeroGPU cannot serve right now.
+ const song=await spaceSong(name,input);
+ if(song){
+  try{return await runFlashSpace<T>(name,song,call);}
+  catch(error){
+   const message=error instanceof Error?error.message:String(error);
+   if(call.signal.aborted||error instanceof SignedOut||!UNAVAILABLE.test(message))throw error;
+   call.restart?.();call.status('ZeroGPU could not take this right now. Moving it to the Modal GPU…');
+  }
+ }
+ return runEngine<T>(name,input,call);
+}
+
+/** What the Flash Space is asked to make. `cover` is a recording it transcribes and follows. */
+type SpaceSong={caption:string;lyrics:string;seconds:number;seed:number;cover:Blob|null;needsWords:boolean};
+const STREAMED=new Set<string>(['song','instrumental','part','cover']);
+/**
+ * Failures that mean ZeroGPU could not serve the job, not that the request is
+ * wrong: the user's allowance, a busy or sleeping Space, a gateway error, the
+ * GPU running out of time or memory, or a song cut short.
+ */
+const UNAVAILABLE=/quota|exceed|allowance|gpu|cuda|out of memory|timed? ?out|timeout|\b(429|50\d)\b|too many|busy|queue|<!doctype html|<html|bad gateway|starting|sleeping|unavailable|fetch failed|failed to fetch|network|connection|stopped|without an audio/i;
+
+/** About how long sung lyrics take, for a song with no length given: Flash fits its plan to the words. */
+function lengthFor(lyrics:string){
+ const lines=lyrics.split('\n').map(l=>l.trim()).filter(Boolean);
+ const sections=lines.filter(l=>/^\[.*\]$/.test(l)).length,sung=lines.length-sections;
+ return Math.min(FLASH_SPACE_LONGEST,Math.max(60,Math.round(sung*4.2+sections*5+10)));
+}
+/** Tempo, key and metre the writer planned, as words for the caption: the Space takes no separate fields. */
+function facts(input:Input){
+ let meta:{bpm?:number;keyscale?:string;timesignature?:string|number}={};
+ try{meta=JSON.parse(text(input,'meta')||'{}');}catch{}
+ const list=[typeof meta.bpm==='number'&&meta.bpm>0&&`${Math.round(meta.bpm)} BPM`,typeof meta.keyscale==='string'&&meta.keyscale,
+  meta.timesignature&&`${String(meta.timesignature).split('/')[0]}/4 time`].filter(Boolean);
+ return list.length?' '+list.join(', ')+'.':'';
+}
+/** The request as the Flash Space takes it, or null when only Modal can make it. */
+async function spaceSong(name:Job,input:Input):Promise<SpaceSong|null>{
+ if(!STREAMED.has(name)||text(input,'abc')||text(input,'edits'))return null;
+ if(num(input,'temperature',1,0.5,1.5)!==1||num(input,'cfg',1,1,2)!==1)return null;
+ const style=text(input,'style');if(!style)return null;
+ const seed=num(input,'seed',-1,-1,2**31-1),audio=input instanceof FormData?input.get('audio'):null;
+ if(name==='cover'){
+  // The Space keeps the recording's chords; new harmony needs the score, on Modal.
+  if(!(audio instanceof Blob)||text(input,'harmony')==='free')return null;
+  const seconds=await wavSeconds(audio);if(seconds===null||seconds<3||seconds>FLASH_SPACE_LONGEST)return null;
+  const sing=text(input,'voice')!=='play',lyrics=sing?text(input,'lyrics'):'';
+  return {caption:(sing?'':'Instrumental only. ')+style,lyrics,seconds,seed,cover:audio,needsWords:sing&&!lyrics};
+ }
+ // A part that follows the project needs the project's score, on Modal.
+ if(name==='part'&&audio instanceof Blob)return null;
+ const lyrics=name==='song'?text(input,'lyrics'):'';
+ if(name==='song'&&!lyrics)return null;
+ let seconds=num(input,'duration',-1,-1,600);
+ if(seconds>FLASH_SPACE_LONGEST)return null;
+ if(seconds<=0)seconds=name==='song'?lengthFor(lyrics):60;
+ const lead=name==='song'?'':'Instrumental only. '+(name==='part'?`Feature ${text(input,'instrument')}. `:'');
+ return {caption:(lead+style+facts(input)).slice(0,2400),lyrics,seconds:Math.max(10,seconds),seed,cover:null,needsWords:false};
+}
+
+/** Decode one streamed packet: 16-bit samples, channels interleaved, as base64. */
+function samples(payload:{pcm_b64?:string;frames?:number;sample_rate?:number}):Chunk|null{
+ if(!payload.pcm_b64||!payload.frames)return null;
+ const bytes=Uint8Array.from(atob(payload.pcm_b64),c=>c.charCodeAt(0));
+ const pcm=new Int16Array(bytes.buffer,0,bytes.length>>1),frames=payload.frames,count=Math.max(1,Math.round(pcm.length/frames));
+ const channels=Array.from({length:count},()=>new Float32Array(frames));
+ for(let i=0;i<frames;i++)for(let c=0;c<count;c++)channels[c][i]=pcm[i*count+c]/32768;
+ return {rate:payload.sample_rate||48000,channels};
+}
+
+/**
+ * Make a song on ACE-Music's Flash Space with the user's token, passing each
+ * new stretch of audio on as it arrives. A cover's recording is uploaded first;
+ * the Space transcribes it with SheetSage2 and follows its melody and chords.
+ */
+async function runFlashSpace<T>(name:Job,song:SpaceSong,{signal,status,progress,stream}:Call):Promise<T>{
+ let lyrics=song.lyrics;
+ if(song.needsWords&&song.cover){
+  const form=new FormData();form.set('audio',song.cover);
+  lyrics=(await runEngine<{lyrics:string}>('lyrics',form,{signal,status,progress})).lyrics.trim();
+  if(!lyrics)throw new Error('No words were found to sing. Add lyrics, or make an instrumental cover.');
+ }
+ const token=await hfToken();
+ let client:Client|undefined;
+ try{
+  status('Connecting to ZeroGPU…');
+  client=await connect(FLASH_SPACE,token,status,signal);
+  signal.throwIfAborted();
+  let cover='';
+  if(song.cover){
+   status('Sending your audio…');
+   const sent=await client.upload_files(FLASH_SPACE.origin,[new File([song.cover],'selection.wav',{type:'audio/wav'})]);
+   cover=sent.files?.[0]||'';if(!cover)throw new Error(sent.error||'The recording could not be uploaded. Try again.');
+  }
+  const job=client.submit('/studio_stream',{caption:song.caption,lyrics,seconds:song.seconds,seed:song.seed,score:false,cover,run_id:crypto.randomUUID()});
+  const stop=()=>{void job.cancel();};
+  signal.addEventListener('abort',stop,{once:true});
+  let heard=0,abc='',plan='',done:{mp3_url?:string;status?:string}|null=null;
+  try{
+   for await(const event of job){
+    if(signal.aborted)break;
+    if(event.type==='status'){
+     if(event.stage==='error')throw new Error(typeof event.message==='string'&&event.message?event.message:'Flash could not finish this song.');
+     if(event.stage==='pending'&&!heard){status(typeof event.position==='number'&&event.position>0?`Waiting for a ZeroGPU slot · ${event.position} ahead…`:'Waiting for a ZeroGPU slot…');progress?.({fraction:null,eta:typeof event.eta==='number'&&event.eta>0?event.eta:null,queue:typeof event.position==='number'?event.position:null,running:false});}
+    }
+    if(event.type!=='data')continue;
+    const payload=(event.data as unknown[])[0] as {status?:string;plan?:string;abc?:string;done?:boolean;mp3_url?:string;pcm_b64?:string;frames?:number;sample_rate?:number};
+    if(!payload||typeof payload!=='object')continue;
+    if(payload.done){done=payload;continue;}
+    if(payload.plan)plan=payload.plan;
+    if(payload.abc)abc=payload.abc;
+    const chunk=samples(payload);
+    if(chunk){heard+=chunk.channels[0].length/chunk.rate;stream?.(chunk);}
+    if(payload.status)status(payload.status.replace(/\s+\d+ s$/,'')+(heard?` · ${Math.round(heard)} s ready`:''));
+    progress?.({fraction:Math.min(.98,heard/song.seconds),eta:null,queue:null,running:true});
+   }
+  }finally{signal.removeEventListener('abort',stop);}
+  signal.throwIfAborted();
+  if(!done?.mp3_url)throw new Error('The song stopped without an audio file.');
+  const audio:Download={url:FLASH_SPACE.origin+done.mp3_url,name:'flash.mp3'};
+  const seed=Number(/seed (\d+)/.exec(done.status||'')?.[1]);
+  const report={seed:Number.isFinite(seed)?seed:undefined,model:'flash'};
+  progress?.({fraction:1,eta:0,queue:null,running:true});
+  const result=name==='part'?{status:'ACE Music V1 Flash',audio,prompt:song.caption}
+   :name==='cover'?{status:'ACE Music V1 Flash',audio,abc,lyrics,prompt:song.caption,report}
+   :{status:'ACE Music V1 Flash',audio,abc,seed:report.seed,report,plan};
+  return result as T;
+ }catch(error){
+  if(signal.aborted||error instanceof SignedOut)throw error;
+  const message=error instanceof Error?error.message:'Flash could not finish this song.';
+  if(/\b401\b|unauthori[sz]ed|invalid.*token/i.test(message)){cached=null;throw new SignedOut('Sign in again to continue.');}
+  throw new Error(message.slice(0,600));
+ }finally{client?.close();}
+}
+
+/** Run a job on the engine Space or, for Flash, on Modal. */
+async function runEngine<T>(name:Job,input:Input,{signal,status,progress,job}:Call):Promise<T>{
+ if((name==='cover'||name==='part')&&input instanceof FormData&&input.get('audio') instanceof Blob){
+  const copy=new FormData();input.forEach((value,key)=>copy.append(key,value));input=copy;
+  const source=input.get('audio') as Blob;
+  const needsLyrics=name==='cover'&&input.get('voice')!=='play'&&!input.get('lyrics');
+  if(!input.get('abc')){
+   const form=new FormData();form.set('audio',source);form.set('words',String(needsLyrics));
+   const read=await runEngine<import('@/lib/types').ScoreRead>('score',form,{signal,status,progress});
+   if(!read.abc)throw new Error('SheetSage2 could not find a melody.');
+   input.set('abc',read.abc);
+   if(needsLyrics)input.set('lyrics',read.summary?.lyrics||'');
+  }else if(needsLyrics){
+   const form=new FormData();form.set('audio',source);
+   const result=await runEngine<{lyrics:string}>('lyrics',form,{signal,status,progress});
+   input.set('lyrics',result.lyrics);
+  }
+  input.delete('audio');
+ }
  const spec=JOBS[name],picked=route(spec,input);
  if('error' in picked)throw new Error(picked.error);
  const {engine,model}=picked,built=spec.build(input,model);
@@ -192,30 +354,13 @@ export async function runJob<T>(name:Job,input:Input,{signal,status,progress,job
   if(seconds!==null&&seconds>limits.max+0.05)throw new Error(`The engine takes up to ${limits.max/60} minutes at once. Select a shorter part; nothing was submitted.`);
  }
  const call={signal,status,progress,job};
- if(engine!==YUE2)return runSpace<T>(engine,spec,model,built,audio,call);
- // YuE2-Turbo runs first on the Kiku-Engine ZeroGPU Space, on the user's own GPU
- // allowance. When ZeroGPU cannot serve it (allowance used up, GPU time ran out,
- // the Space down or overloaded), our private Modal GPU takes the job instead. A
- // message the engine wrote about the request itself goes to the user as it is.
- try{return await runSpace<T>(ENGINE,spec,model,built,audio,call,true);}
- catch(error){
-  if(signal.aborted||!(error instanceof Unavailable))throw error;
-  status('The free GPU could not take this, so Kiku’s own GPU is taking over…');
-  return runModal<T>(name,input,call);
- }
+ if(engine!==FLASH)return runSpace<T>(engine,spec,model,built,audio,call);
+ return runModal<T>(name,input,call);
 }
 
-/** ZeroGPU could not run the job; the message says why. */
-class Unavailable extends Error{}
-/**
- * ZeroGPU and gateway failures, and the engine's catch-all for a crashed GPU
- * worker (see failed() in the engine), as opposed to its messages about the request.
- */
-const UNAVAILABLE=/quota|GPU.*duration|exceeded|allowance|gpu task aborted|timed out|timeout|no gpu|unavailable|starting|\b(429|50[0234])\b|too many requests|rate.?limit|<!doctype html|<html|fetch failed|failed to fetch|network|zerogpu|cuda|out of memory|too long to process at once|details are in the space logs|returned nothing|^generation failed\.?$|^error$/i;
-
-/** Run a job on a Hugging Face Space with the user's own token. `fallback` raises Unavailable for failures another GPU could get past. */
+/** Run a job on a Hugging Face Space with the user's own token. */
 async function runSpace<T>(engine:Engine,spec:Spec,model:Model,built:{args:(audio:unknown)=>unknown[]},audio:Blob|null,
- {signal,status,progress}:Call,fallback=false):Promise<T>{
+ {signal,status,progress}:Call):Promise<T>{
  const endpoint=typeof spec.endpoint==='function'?spec.endpoint(model):spec.endpoint;
  const token=await hfToken();
  const {handle_file}=await import('@gradio/client');
@@ -262,7 +407,7 @@ async function runSpace<T>(engine:Engine,spec:Spec,model:Model,built:{args:(audi
   if(signal.aborted||error instanceof SignedOut)throw error;
   const message=error instanceof Error?error.message:'Generation could not finish.';
   if(/\b401\b|unauthori[sz]ed|invalid.*token/i.test(message)){cached=null;throw new SignedOut('Sign in again to continue.');}
-  if(fallback&&UNAVAILABLE.test(message.trim()))throw new Unavailable(message);
+
   throw new Error(explain(message).slice(0,600));
  }finally{client?.close();}
 }

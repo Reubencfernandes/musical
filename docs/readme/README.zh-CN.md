@@ -116,8 +116,8 @@ flutter run            # 选择 Android 手机、iPhone、模拟器或 macOS
 <a name="chrome-extension-youtube-to-score"></a>
 ## Chrome 扩展：YouTube to Score
 
-录下 YouTube 视频的一段，得到乐谱，或者给不识五线谱的人看的字母音名（C D E…）：SheetSage2 写出旋律
-和和弦，扩展把它们排成钢琴谱、旋律和弦谱或字母谱，并可以随视频一起播放。
+录下 YouTube 视频的一段，得到乐谱，每个音符下方都标着字母音名（C D E…），方便还在学五线谱的人：
+SheetSage2 写出旋律和和弦，扩展把它们排成钢琴谱或旋律和弦谱，并可以随视频一起播放。
 
 <p align="center">
   <img src="../images/extension-panel.png" width="300" alt="YouTube 视频旁的扩展侧边栏：带所选片段的点状时间轴、开始和结束时间、章节选择器和 Record 按钮">
@@ -159,16 +159,15 @@ flutter run            # 选择 Android 手机、iPhone、模拟器或 macOS
 4. **获取乐谱**。录制结束后，录制页面会打开，并把片段发送给 SheetSage2。通常不到一分钟（Space 需要唤醒
    时会更久）。结果和录制一起保存，所以在 Space 的 24 小时文件缓存过期后依然保留。
 5. **阅读、播放和下载。**
-   - **Sheet music 或 Letters**：乐谱上方的切换开关。**Letters** 把曲调逐小节写成音名，上方是和弦，每个
-     音下面的横线表示要持续多久，上方或下方的点表示高八度或低八度。扩展会为新的录制记住你的选择。
+   - **Letters**：乐谱上方的复选框，在每个音符下方写出它在调中实际的字母音名（C、F♯、B♭…）。左手和弦下方
+     从低到高列出各音，低音单独写在下面一行。默认不勾选，勾选前乐谱不带音名；扩展会记住你的选择。
    - **Score settings → Layout**：**Piano**（右手是旋律，左手由和弦构成）或 **Lead sheet**（旋律加
      和弦记号）。**Key** 最多移调六个半音；标题和艺人取自视频，可以编辑。
-   - **Play** 逐小节跟随录音，在字母谱中则逐音跟随；点击任意小节即可从那里播放。**With video** 让
+   - **Play** 逐小节跟随录音，并把正在发声的音符连同音名标成红色；点击任意小节即可从那里播放。**With video** 让
      YouTube 视频与乐谱同步播放，**Hear** 选择你听到的声音：**Piano**（视频静音）、**Both**，或
      **Song**（只有视频，小节仍会高亮）。
-   - **Download** 提供排版好的乐谱 PDF 和 MusicXML（用于 MuseScore、Finale、Sibelius 或 Dorico）、
-     字母谱文本，以及 SheetSage2 自己的 MIDI、ABC 和 PDF。**Print** 只打印乐谱页面（或字母谱），
-     **MP3** 保存录音。
+   - **Download** 提供排版好的乐谱 PDF（打开音名时也带音名）和 MusicXML（用于 MuseScore、Finale、Sibelius
+     或 Dorico），以及 SheetSage2 自己的 MIDI、ABC 和 PDF。**Print** 只打印乐谱页面，**MP3** 保存录音。
 6. **再次找到录制**：用侧边栏顶栏的 **Captures**，或点击旁边的箭头全尺寸打开。每段都可以重新转录或删除。
 
 ### 可选：几秒内获取音频（Windows，yt-dlp）

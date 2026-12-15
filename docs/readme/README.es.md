@@ -126,9 +126,9 @@ solución de problemas están en **[kiku_app/README.md](../../kiku_app/README.md
 <a name="chrome-extension-youtube-to-score"></a>
 ## Extensión de Chrome: YouTube to Score
 
-Graba parte de un vídeo de YouTube y recíbelo como partitura, o como notas con letras (C D E…) para
-quien no lee pentagrama: SheetSage2 escribe la melodía y los acordes, y la extensión los presenta como
-partitura de piano, partitura de melodía y acordes (lead sheet) o letras que suenan a la vez que el vídeo.
+Graba parte de un vídeo de YouTube y recíbelo como partitura, con el nombre en letra de cada nota (C D E…)
+debajo para quien aún aprende el pentagrama: SheetSage2 escribe la melodía y los acordes, y la extensión los
+presenta como partitura de piano o partitura de melodía y acordes (lead sheet) que suena a la vez que el vídeo.
 
 <p align="center">
   <img src="../images/extension-panel.png" width="300" alt="El panel lateral de la extensión sobre un vídeo de YouTube: una línea de tiempo de puntos con la parte elegida, las horas de inicio y fin, un selector de capítulos y el botón Record">
@@ -179,20 +179,20 @@ recarga en la tarjeta de la extensión en `chrome://extensions`. Tus capturas y 
    SheetSage2. Suele tardar menos de un minuto (más si el Space tiene que despertarse). El resultado se
    guarda con la captura, así que sobrevive a la caché de archivos de 24 horas del Space.
 5. **Lee, reproduce y descarga.**
-   - **Sheet music o Letters**: el interruptor sobre la partitura. **Letters** escribe la melodía con los
-     nombres de las notas compás a compás, con los acordes encima, una línea bajo cada nota que indica
-     cuánto mantenerla y un punto encima o debajo para una octava más alta o más baja. La extensión
-     recuerda tu elección para las capturas nuevas.
+   - **Letters**: la casilla sobre la partitura escribe bajo cada nota su nombre en letra (C, F♯, B♭…),
+     tal como suena en la tonalidad. Bajo un acorde de la mano izquierda van sus notas de abajo arriba, con
+     el bajo grave en una línea propia debajo. Viene desmarcada, así que la partitura empieza limpia hasta
+     que la marques; la extensión recuerda tu elección.
    - **Score settings → Layout**: **Piano** (la melodía en la mano derecha sobre una mano izquierda hecha
      con los acordes) o **Lead sheet** (melodía con cifrado de acordes). **Key** transporta hasta seis
      semitonos; el título y el artista salen del vídeo y se pueden editar.
-   - **Play** sigue la grabación compás a compás, y en las letras nota a nota; haz clic en cualquier
-     compás para reproducir desde ahí. **With video** reproduce el vídeo de YouTube a la vez que la
+   - **Play** sigue la grabación compás a compás e ilumina en rojo cada nota que suena,
+     con su letra; haz clic en cualquier compás para reproducir desde ahí. **With video** reproduce el vídeo de YouTube a la vez que la
      partitura, y **Hear** elige qué escuchas: **Piano** (el vídeo en silencio), **Both**, o **Song**
      (solo el vídeo, con los compases iluminándose igualmente).
-   - **Download** ofrece la partitura en PDF y MusicXML (para MuseScore, Finale, Sibelius o Dorico), las
-     notas con letras en texto, y el MIDI, el ABC y el PDF del propio SheetSage2. **Print** imprime solo
-     las páginas (o las letras) y **MP3** guarda la grabación.
+   - **Download** ofrece la partitura en PDF (con las letras, si están activadas) y MusicXML (para
+     MuseScore, Finale, Sibelius o Dorico), y el MIDI, el ABC y el PDF del propio SheetSage2. **Print**
+     imprime solo las páginas y **MP3** guarda la grabación.
 6. **Vuelve a encontrar las capturas** con **Captures** en la barra superior del panel, o abre una a
    tamaño completo con la flecha que tiene al lado. Cada una se puede volver a transcribir o borrar.
 

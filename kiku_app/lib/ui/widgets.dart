@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -8,15 +9,61 @@ import 'theme.dart';
 
 /// A song's artwork: its generated cover when it has one, otherwise the same
 /// gradient the web app draws from the song's id.
-class SongArt extends StatelessWidget {
-  const SongArt({super.key, required this.id, this.size = 56, this.cover, this.child});
+///
+/// While a cover is being painted ([painting]) the gradient breathes, softly
+/// blurred, and the painting arrives blurred and sharpens into place. A cover
+/// saved earlier simply fades in: it is not being made, so it never looks like
+/// it is loading. No rings or spinners, as in the web app.
+class SongArt extends StatefulWidget {
+  const SongArt({super.key, required this.id, this.size = 56, this.cover, this.child, this.painting = false});
   final String id;
   final double size;
   final Uint8List? cover;
   final Widget? child;
+  final bool painting;
+
+  @override
+  State<SongArt> createState() => _SongArtState();
+}
+
+class _SongArtState extends State<SongArt> with TickerProviderStateMixin {
+  late final _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+  late final _reveal = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600), value: 1);
+  bool _watched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync(null);
+  }
+
+  @override
+  void didUpdateWidget(SongArt old) {
+    super.didUpdateWidget(old);
+    _sync(old);
+  }
+
+  void _sync(SongArt? old) {
+    // A new cover hides the old one while it is painted, and the old one returns if painting fails.
+    final making = widget.painting;
+    if (making) _watched = true;
+    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    if (making && !still && !_breath.isAnimating) _breath.repeat(reverse: true);
+    if (!making && _breath.isAnimating) _breath.stop();
+    // A cover arriving while it was being painted sharpens from a blur.
+    if (old != null && widget.cover != null && !identical(old.cover, widget.cover) && _watched && !still) _reveal.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    _reveal.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final id = widget.id, size = widget.size, cover = widget.cover;
     int h = 0;
     for (final c in id.codeUnits) {
       h = (h * 31 + c) & 0xffffffff;
@@ -24,6 +71,30 @@ class SongArt extends StatelessWidget {
     final a = h % 360, b = (a + 40 + (h >> 9) % 80) % 360;
     final x = 20 + (h >> 4) % 60, y = 20 + (h >> 12) % 60;
     final radius = BorderRadius.circular(size * 0.2);
+    final gradient = Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [HSLColor.fromAHSL(1, a.toDouble(), .7, .42).toColor(), HSLColor.fromAHSL(1, ((a + 300) % 360).toDouble(), .55, .18).toColor()],
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(x / 50 - 1, y / 50 - 1),
+              radius: .8,
+              colors: [HSLColor.fromAHSL(1, b.toDouble(), .85, .66).toColor(), Colors.transparent],
+            ),
+          ),
+        ),
+      ],
+    );
+    final making = widget.painting;
     return ClipRRect(
       borderRadius: radius,
       child: SizedBox.square(
@@ -31,26 +102,29 @@ class SongArt extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [HSLColor.fromAHSL(1, a.toDouble(), .7, .42).toColor(), HSLColor.fromAHSL(1, ((a + 300) % 360).toDouble(), .55, .18).toColor()],
+            gradient,
+            if (making)
+              AnimatedBuilder(
+                animation: _breath,
+                builder: (context, child) => Opacity(
+                  opacity: .55 + .45 * Curves.easeInOut.transform(_breath.value),
+                  child: Transform.scale(scale: 1.25 + .08 * _breath.value, child: child),
                 ),
+                child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: size * .18, sigmaY: size * .18), child: gradient),
               ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(x / 50 - 1, y / 50 - 1),
-                  radius: .8,
-                  colors: [HSLColor.fromAHSL(1, b.toDouble(), .85, .66).toColor(), Colors.transparent],
-                ),
+            if (cover != null && !making)
+              AnimatedBuilder(
+                animation: _reveal,
+                builder: (context, child) {
+                  final t = Curves.easeOutCubic.transform(_reveal.value), blur = (1 - t) * size * .3;
+                  return Transform.scale(
+                    scale: 1 + .12 * (1 - t),
+                    child: blur < .05 ? child : ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: child),
+                  );
+                },
+                child: Image.memory(cover, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
               ),
-            ),
-            if (cover != null) Image.memory(cover!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
-            ?child,
+            ?widget.child,
           ],
         ),
       ),
